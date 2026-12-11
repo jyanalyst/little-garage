@@ -4,7 +4,7 @@
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var A = K1.ACTS, gateOpen = false, play = null, unlocked = false;
-  var SCREENS = ["who", "newplayer", "home", "subjects", "subject", "topic", "play", "stickers", "bookdone", "gate", "parent"];
+  var SCREENS = ["who", "newplayer", "home", "subjects", "subject", "topic", "play", "stickers", "bookdone", "gate", "parent", "rally", "rallyplay"];
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   /* Spam-proof taps: per-element debounce (~400ms), one fire for touch+click (iPad), optional screen busy lock.
      kind "nav" uses the shared screenBusy; answers/lesson pass their own guards. */
@@ -44,7 +44,7 @@
     SCREENS.forEach(function (s) { $(s).classList.toggle("active", s === id); });
     document.body.setAttribute("data-screen", id);
     screenBusyUntil = 0; // new screen: allow the next intentional tap (busy only blocks mash on the same screen)
-    ["goBtn","bookBtn","homeBtn","hearBtn","grownBtn","grownBtn2","playerChip"].forEach(function (id) { var el = $(id); if (el) el._k1TapAt = 0; });
+    ["goBtn","bookBtn","rallyBtn","homeBtn","hearBtn","grownBtn","grownBtn2","playerChip"].forEach(function (id) { var el = $(id); if (el) el._k1TapAt = 0; });
     $("backBtn").hidden = !back; $("backBtn").onclick = back ? function () { if (isScreenBusy()) return; screenBusy(); location.hash = back; } : null; // busy checked before set
     $("homeBtn").hidden = id === "home" || id === "gate" || id === "parent" || id === "who" || id === "newplayer";
     $("crumbs").innerHTML = (crumbs || []).map(esc).join(' <span class="sep">›</span> ');
@@ -55,6 +55,7 @@
   /* ---------- Level 1: main menu ---------- */
   $("titleCar").innerHTML = Art.car("red") + Art.car("blue");
   tap($("goBtn"), function () { Speech.say(K1.UI.pickRoad, null, { force: true }); location.hash = "#subjects"; }, { nav: true });
+  tap($("rallyBtn"), function () { location.hash = "#rally"; }, { nav: true });
   tap($("bookBtn"), function () { Speech.say(K1.UI.stickerBook, null, { force: true }); location.hash = "#stickers"; }, { nav: true });
   tap($("grownBtn"), function () { location.hash = "#gate"; }, { nav: true });
   tap($("grownBtn2"), function () { location.hash = "#gate"; }, { nav: true });
@@ -170,9 +171,10 @@
   }
   function syncKeep() {
     var b = $("keepBtn"); if (!b) return;
-    b.hidden = !(play && (play.phase === "lesson" || play.phase === "check") && document.body.getAttribute("data-screen") === "play");
+    b.hidden = !((play && (play.phase === "lesson" || play.phase === "check") && document.body.getAttribute("data-screen") === "play") || K1Rally.keepVisible());
   }
   function keepGoing() {
+    if (K1Rally.keepVisible()) { K1Rally.keep(); return; }
     if (!play || (play.phase !== "lesson" && play.phase !== "check")) return;
     bumpSeqs(); Speech.stop();
     play.lessonBusy = false; play.sortBusy = false; play.locked = false; play.busy = false; play.moved = false;
@@ -569,6 +571,7 @@
 
   /* ---------- Home button: ask before leaving a game under way ---------- */
   tap($("homeBtn"), function () {
+    if (K1Rally.inRound()) { Speech.stop(); screenBusyUntil = 0; $("homeBtn")._k1TapAt = 0; $("leave").hidden = false; return; }
     if (play && (play.phase === "lesson" || play.phase === "check")) {
       Speech.stop(); screenBusyUntil = 0; $("homeBtn")._k1TapAt = 0; // allow Home again after Keep playing
       $("leave").hidden = false; return;
@@ -579,6 +582,7 @@
   tap($("leaveNo"), function () { $("leave").hidden = true; screenBusyUntil = 0; $("homeBtn")._k1TapAt = 0; });
   tap($("leaveYes"), function () {
     $("leave").hidden = true;
+    K1Rally.abandon();
     if (play) K1Store.addLog({ subject: play.a.subject, topic: play.a.topic, act: play.id, title: play.a.title, done: false, items: play.results || [] });
     play = null; Speech.stop(); location.hash = "#home";
   });
@@ -724,7 +728,7 @@
         tb.appendChild(tr);
       });
     } else { $("progress").innerHTML = '<p class="soft">No players yet.</p>'; }
-    show("parent", ["Grown-ups"], null);
+    K1Rally.parentCard(); show("parent", ["Grown-ups"], null);
   }
 
   /* ---------- router ---------- */
@@ -734,6 +738,7 @@
     $("leave").hidden = true;
     if (h !== "#play" && !/^#play\//.test(h)) { if (play && play.phase !== "sticker" && play.phase !== "end") play = null; }
     if (h !== "#parent") gateOpen = false;
+    if (!/^#rally/.test(h)) K1Rally.leave();
     if (NEED_PLAYER.test(h) && !K1Store.current()) { location.hash = "#who"; return; }
     if (h === "#who") { Speech.stop(); drawWho(); }
     else if (h === "#newplayer") drawNew();
@@ -743,6 +748,8 @@
     else if ((m = /^#t\/(\w+)\/(\w+)$/.exec(h))) drawTopic(m[1], m[2]);
     else if ((m = /^#play\/([\w-]+)$/.exec(h))) { if (!play || play.id !== m[1]) startPlay(m[1]); }
     else if (h === "#stickers") drawStickers();
+    else if (h === "#rally") K1Rally.openSetup();
+    else if (h === "#rally/play") K1Rally.open();
     else if (h === "#gate") { show("gate", ["Grown-ups"], K1Store.current() ? "#home" : "#who"); setHear(null); }
     else if (h === "#parent") { if (gateOpen) drawParent(); else location.hash = "#gate"; }
     else if (h === "#bookdone") { show("bookdone", ["华文 Chinese", "红车比赛"], "#t/zh/story"); setHear(K1.UI.bookAsk); }
@@ -751,6 +758,7 @@
   window.addEventListener("hashchange", route);
   // coming back from the picture book (browser Back): ask whether the story was finished
   window.addEventListener("pageshow", function () { if (bookReturn()) { if (location.hash !== "#bookdone") location.hash = "#bookdone"; else route(); } });
+  K1Rally.init({ tap: tap, show: show, setHear: setHear, syncKeep: syncKeep, go: function (h) { location.hash = h; }, K1: K1, Art: Art, Speech: Speech, store: K1Store });
   if (Speech.test) document.body.classList.add("k1-test");
   K1Store.migrate();
   if (bookReturn()) location.hash = "#bookdone";
@@ -761,5 +769,5 @@
   if ("serviceWorker" in navigator && /^https?:/.test(location.protocol) && (!Speech.test || /[?&]sw=1/.test(location.search))) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
-  window.__k1 = { PAUSE: PAUSE, get play() { return play; }, said: Speech.said, stats: Speech.stats, store: K1Store, screenBusy: isScreenBusy, TAP_MS: TAP_MS };
+  window.__k1 = { rally: K1Rally, PAUSE: PAUSE, get play() { return play; }, said: Speech.said, stats: Speech.stats, store: K1Store, screenBusy: isScreenBusy, TAP_MS: TAP_MS };
 })();

@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Little Garage 小车库</title>
 <link rel="stylesheet" href="css/k1.css">
+<link rel="stylesheet" href="css/rally.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
@@ -43,6 +44,7 @@
     <div class="menu-big">
       <button id="goBtn" class="big go" type="button"><span class="ico">🚗</span><span>Let's go</span></button>
       <button id="bookBtn" class="big book" type="button"><span class="ico">⭐</span><span>Sticker book</span></button>
+      <button id="rallyBtn" class="big rally" type="button"><span class="ico"><img src="img/curlings/egg.webp" alt="" draggable="false"></span><span>Curling Rally</span></button>
     </div>
     <button id="grownBtn" class="grown" type="button">🔒 Grown-ups</button>
   </section>
@@ -83,6 +85,16 @@
     </div>
   </section>
 
+  <section id="rally" class="screen">
+    <h2>Curling Rally <span class="zh-sub">🏁</span></h2>
+    <div id="rallySetup"></div>
+  </section>
+
+  <section id="rallyplay" class="screen">
+    <div id="rallyTrack" class="rr-track"></div>
+    <div id="rallyQ" class="rr-qwrap"></div>
+  </section>
+
   <section id="gate" class="screen">
     <h2>Grown-ups only</h2>
     <p class="soft">Press and hold the button for 3 seconds.</p>
@@ -94,6 +106,7 @@
     <p class="soft small">Kept on this iPad only (no account, no network). Shows one child at a time.</p>
     <div id="childTabs" class="child-tabs" role="tablist" aria-label="Choose a child"></div>
     <div id="progress" class="progress"></div>
+    <div id="rallyParent" class="rally-parent"></div>
     <h3>Settings for this child</h3>
     <div class="settings">
       <label class="toggle"><input type="checkbox" id="pinyinToggle"> Show pinyin in Chinese games</label>
@@ -135,6 +148,7 @@
 <script src="js/maths.js"></script>
 <script src="js/english.js"></script>
 <script src="js/chinese.js"></script>
+<script src="js/rally.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
