@@ -42,23 +42,24 @@
 .rr-acc { position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
 .rr-acc.behind { z-index: -1; }
 /* the shared track */
-.rr-track { max-width: 1060px; margin: 0 auto 6px; display: flex; flex-direction: column; gap: 6px; --cw: 142px; }
+.rr-track { max-width: 1060px; margin: 0 auto 6px; display: flex; flex-direction: column; gap: 6px; --cw: 92px; --fh: 84px; --pl: 62px; --pr: 14px; } /* --cw: width of one racer's spot (about one Curling); --pl/--pr: room at the start / finish for a backpack or bow sticking out sideways */
 .rr-lane { display: flex; align-items: stretch; gap: 8px; border-radius: 22px; padding: 3px; border: 4px solid transparent; transition: border-color .3s, background .3s; }
 .rr-lane.turn { border-color: #ffca28; background: rgba(255,248,225,.8); }
 .rr-tag { width: 132px; flex: 0 0 132px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; font-weight: 800; }
 .rr-tagname { font-size: 21px; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-tag small { font-size: 14px; color: var(--soft); font-weight: 600; }
-.rr-bed { position: relative; flex: 1; height: 92px; border-radius: 18px; background: #b0bec5; overflow: hidden; }
+.rr-bed { position: relative; flex: 1; height: 124px; border-radius: 18px; background: #b0bec5; overflow: hidden; }
 .rr-bed::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 4px; background: repeating-linear-gradient(90deg, #fff 0 24px, transparent 24px 48px); opacity: .75; }
 .rr-stop { position: absolute; top: 3px; transform: translateX(-50%); font-size: 20px; opacity: .35; z-index: 1; }
 .rr-stop.reached { opacity: 1; }
 .rr-stop.start { width: 4px; height: 100%; top: 0; background: #fff; opacity: .6; }
 .rr-finish { position: absolute; right: 0; top: 0; bottom: 0; width: 22px; background: repeating-conic-gradient(#263238 0 25%, #fff 0 50%) 0 0 / 22px 22px; z-index: 1; }
-.rr-rcar { position: absolute; bottom: 4px; width: var(--cw); transition: left .9s ease-in-out; z-index: 2; }
-.rr-rcar .car { width: 100%; display: block; position: relative; z-index: 1; }
-.rr-ride { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2; line-height: 0; }
+/* the racer is the Curling itself (with its outfit), no car: it stands on the road, with room above for hats and the hop */
+.rr-rcar { position: absolute; bottom: 8px; width: var(--cw); height: calc(var(--fh) + 2px); transition: left .9s ease-in-out; z-index: 2; display: flex; justify-content: center; align-items: flex-end; }
+.rr-ride { position: relative; display: block; line-height: 0; }
+.rr-ride .rr-fig { height: var(--fh) !important; }
 .rr-rcar.hop .rr-ride { animation: rrhop .6s ease-out; }
-@keyframes rrhop { 40% { transform: translateX(-50%) translateY(-14px); } }
+@keyframes rrhop { 40% { transform: translateY(-10px); } }
 /* a turn */
 .rr-qwrap { max-width: 1060px; margin: 0 auto; }
 .rr-q { text-align: center; }
@@ -128,6 +129,11 @@
 .rr-confetti i { position: absolute; top: -30px; font-style: normal; font-size: 30px; animation: rrfall 3.2s ease-in infinite; opacity: .9; }
 @keyframes rrfall { to { transform: translateY(420px) rotate(40deg); opacity: 0; } }
 .rr-cheer { display: flex; justify-content: center; align-items: flex-end; gap: 70px; min-height: 186px; padding-top: 30px; }
+/* taller lanes now that the Curlings race without cars: the finish card gives back a little room so it still fits without scrolling */
+#rallyplay:has(.rr-win) .rr-track { gap: 2px; margin-bottom: 2px; }
+#rallyplay:has(.rr-win) .rr-win { margin-top: 2px; padding-bottom: 6px; }
+#rallyplay:has(.rr-win) .rr-cheer { padding-top: 12px; min-height: 168px; }
+#rallyplay:has(.rr-win) .rr-endrow { margin-top: 4px; }
 .rr-cheerer { display: flex; flex-direction: column; align-items: center; }
 .rr-cname { margin: 4px 0 0; font-size: 22px; font-weight: 700; color: #455a64; }
 .rr-fig.dance { animation: rrdance 1s ease-in-out infinite; }
@@ -137,15 +143,14 @@
 @keyframes rrwob { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 @keyframes rrpop { 0% { transform: scale(.6); opacity: .2; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
 .rr-big { font-size: 38px; font-weight: 800; margin: 2px 0 2px; }
-.rr-grow { margin: 0; font-size: 21px; color: #455a64; }
+.rr-grow { display: inline-block; margin: 0 16px; font-size: 21px; color: #455a64; } /* both drivers' notes share one line, so the taller lanes still fit above the finish card */
 .rr-newacc { height: 36px; width: auto; vertical-align: middle; }
 .rr-endrow { display: flex; justify-content: center; gap: 30px; margin-top: 8px; }
 .big.rr-end { min-height: 84px; min-width: 240px; font-size: 32px; padding: 8px 28px; }
 @media (prefers-reduced-motion: reduce) { .rr-fig.dance, .rr-fig.wob, .rr-fig.hatch, .rr-confetti i, .rr-rcar.hop .rr-ride { animation: none; } .rr-rcar { transition: none; } }
 @media (max-height: 800px) {
-  .rr-bed { height: 84px; }
-  .rr-track { --cw: 128px; gap: 4px; }
-  .rr-ride img { }
+  .rr-bed { height: 116px; }
+  .rr-track { --cw: 86px; --fh: 78px; --pl: 58px; --pr: 14px; gap: 4px; }
   .rr-ask { font-size: 30px; }
   .rr-opt { height: 168px; }
   .rr-opts.wide .rr-opt { height: 176px; }
