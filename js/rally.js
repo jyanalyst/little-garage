@@ -1,5 +1,7 @@
 /* Curling Rally: two drivers share one iPad and one race track (pass-and-play, or solo). Each driver answers their own level of
-   maths (K1 car-maths or P3), the cars move together one stop per turn, and at the finish both Curlings cheer. Nothing is
+   maths (K1 car-maths or P3), and each car moves forward only on its own driver's turn: in 2-driver mode each lane has
+   3 stops (one per turn of that driver), so after Driver 1's turn only Driver 1's car moves on, and both cars cross the
+   finish line together on the last turn; solo, the one lane has 6 stops. At the finish both Curlings cheer. Nothing is
    scored, timed, ranked or called wrong. A finished rally grows the Curling (egg, baby, child, grown-up) and unlocks outfits.
    Storage (this iPad only, localStorage): k1.rally.v1 = {v:1, d:[{level,colour,wear,nick,active,rallies} x2], log:[...]}.
    Driver names are "Driver 1" / "Driver 2" unless a nickname is typed on this iPad (never shipped in the code).
@@ -16,6 +18,7 @@ var K1Rally = (function () {
   var STAGE_NAME = { egg: "Egg", baby: "Baby", child: "Child", grown: "Grown-up" };
   var LEVEL = { k1: { tag: "K1", age: "age 5" }, p3: { tag: "P3", age: "age 9" } };
   var STOPS = 6, TURNS_EACH = 3;
+  function laneStops() { return S.two ? TURNS_EACH : STOPS; } // stops to the finish in each lane: 3 each with two drivers (3 turns each), 6 solo
   // where things sit on each picture (percent of the picture box): head top, eyes, neck, back; same placements as the maths game
   var ANCH = { // [x%, y%, width%] on the Curling picture: head = top of the head, eyes = middle of the two eyes (width = eye gap / 0.45), neck = just under the chin (width = about 1.6 x eye gap), back = where the backpack tucks in behind the body
     baby: { head: [57, 9], eyes: [59, 38, 66], neck: [59, 49, 48], back: [84, 57] },
@@ -268,7 +271,7 @@ var K1Rally = (function () {
     var s = load(), act = slots(s);
     if (!act.length) { ctx.go("#rally"); return; }
     var rnd = seedM ? ctx.K1.mulberry(+seedM[1] + started) : Math.random; started++;
-    S = { s: s, act: act, two: act.length === 2, rnd: rnd, i: 0, stops: 0, results: [], timers: [], seq: 0, phase: "intro", live: true, busy: false, locked: false, miss: 0, reveal: false };
+    S = { s: s, act: act, two: act.length === 2, rnd: rnd, i: 0, pos: [0, 0], results: [], timers: [], seq: 0, phase: "intro", live: true, busy: false, locked: false, miss: 0, reveal: false };
     var per = {}; act.forEach(function (i) { per[i] = plan(s.d[i].level, act.length === 2 ? TURNS_EACH : STOPS); });
     var cnt = {}; S.turns = [];
     for (var k = 0; k < STOPS; k++) { var slot = act[k % act.length]; cnt[slot] = (cnt[slot] || 0); S.turns.push({ slot: slot, level: s.d[slot].level, type: per[slot][cnt[slot]++] }); }
@@ -279,14 +282,19 @@ var K1Rally = (function () {
   function trackHtml() {
     return S.act.map(function (i) {
       var d = S.s.d[i], marks = "";
-      for (var k = 0; k <= STOPS; k++) marks += k === STOPS ? '<span class="rr-finish" aria-label="finish line"></span>' : '<span class="rr-stop' + (k === 0 ? " start" : "") + '" data-stop="' + k + '" style="left:calc(var(--cw) / 2 + (100% - var(--cw)) * ' + k + ' / ' + STOPS + ')">' + (k ? "🚩" : "") + '</span>';
+      var n = laneStops();
+      for (var k = 0; k <= n; k++) marks += k === n ? '<span class="rr-finish" aria-label="finish line"></span>' : '<span class="rr-stop' + (k === 0 ? " start" : "") + '" data-stop="' + k + '" style="left:calc(var(--pl) + var(--cw) / 2 + (100% - var(--cw) - var(--pl) - var(--pr)) * ' + k + ' / ' + n + ')">' + (k ? "🚩" : "") + '</span>';
       return '<div class="rr-lane" data-slot="' + i + '"><div class="rr-tag"><span class="rr-tagname">' + esc(nameOf(S.s, i)) + '</span><small>' + LEVEL[d.level].tag + '</small></div>' +
-        '<div class="rr-bed">' + marks + '<div class="rr-rcar" data-slot="' + i + '">' + '<span class="rr-ride">' + figOf(S.s, i, null, 70) + '</span>' + ctx.Art.car(CARCOL[d.colour]) + '</div></div></div>';
+        '<div class="rr-bed">' + marks + '<div class="rr-rcar" data-slot="' + i + '">' + '<span class="rr-ride">' + figOf(S.s, i, null, 84) + '</span></div></div></div>'; // only the Curling (with its outfit) races along the lane, no car
     }).join("");
   }
-  function setCars() {
-    [].forEach.call($("rallyTrack").querySelectorAll(".rr-rcar"), function (c) { c.style.left = "calc((100% - var(--cw)) * " + S.stops + " / " + STOPS + ")"; });
-    [].forEach.call($("rallyTrack").querySelectorAll(".rr-stop"), function (m) { m.classList.toggle("reached", +m.getAttribute("data-stop") > 0 && +m.getAttribute("data-stop") <= S.stops); });
+  function setCars() { // each car sits at its own driver's stop count
+    var n = laneStops();
+    [].forEach.call($("rallyTrack").querySelectorAll(".rr-lane"), function (l) {
+      var slot = +l.getAttribute("data-slot"), p = S.pos[slot], c = l.querySelector(".rr-rcar");
+      if (c) c.style.left = "calc(var(--pl) + (100% - var(--cw) - var(--pl) - var(--pr)) * " + p + " / " + n + ")"; // --pl/--pr: room at the start and at the finish for outfits that stick out sideways
+      [].forEach.call(l.querySelectorAll(".rr-stop"), function (m) { m.classList.toggle("reached", +m.getAttribute("data-stop") > 0 && +m.getAttribute("data-stop") <= p); });
+    });
   }
   function setLane() {
     var cur = S.turns[S.i];
@@ -374,9 +382,9 @@ var K1Rally = (function () {
       later(go, st.wait || TICK);
     })();
   }
-  /* a turn is finished (answered, or "Keep going"): both cars drive on one stop */
+  /* a turn is finished (answered, or "Keep going"): only this driver's own car drives on one stop */
   function advance() {
-    S.stops++; S.phase = "moving"; ctx.syncKeep(); setCars();
+    var slot = cur().slot; S.pos[slot] = Math.min(laneStops(), S.pos[slot] + 1); S.phase = "moving"; ctx.syncKeep(); setCars();
     var lane = $("rallyTrack").querySelector('.rr-lane[data-slot="' + cur().slot + '"] .rr-rcar'); if (lane) { lane.classList.remove("hop"); void lane.offsetWidth; lane.classList.add("hop"); }
     S.i++; later(next, ADVANCE);
   }
