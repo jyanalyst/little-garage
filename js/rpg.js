@@ -180,7 +180,8 @@ var RPG = (function () {
     "en/letters": "slime", "en/initial": "owl", "en/rhymes": "fox", "en/sight": "knight", "en/listen": "golem", "en/k2read": "dragon",
     "ma/count": "golem", "ma/numerals": "slime", "ma/more": "fox", "ma/sorting": "owl", "ma/patterns": "knight", "ma/shapes": "dragon", "ma/onemore": "slime",
     "zh/story": "fox", "zh/colours": "slime", "zh/family": "owl", "zh/body": "golem", "zh/food": "fox", "zh/transport": "dragon",
-    "zh/patterns": "knight", "zh/chars": "owl", "zh/songs": "golem", "zh/k2read": "dragon"
+    "zh/patterns": "knight", "zh/chars": "owl", "zh/songs": "golem", "zh/k2read": "dragon",
+    "en/write": "owl", "en/voice": "fox", "zh/write": "knight", "zh/voice": "slime"
   };
   function hashIdx(s, n) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x % n; }
   function bossFor(sid, tid) { var id = TOPIC_BOSS[sid + "/" + tid] || BOSS_IDS[hashIdx(sid + "/" + tid, BOSS_IDS.length)], b = BOSSES[id]; return { id: id, name: b.name, zh: b.zh, atk: b.atk }; }
