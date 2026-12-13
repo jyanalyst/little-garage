@@ -1,6 +1,6 @@
 /* Offline cache (same pattern as the picture book's sw.js): bump VERSION whenever any file changes. */
-var VERSION = "quest-v13-1";
-var FILES = ["./", "index.html", "css/k1.css", "css/ff.css", "css/write.css", "js/store.js", "js/speech.js", "js/art.js", "js/rpg.js", "js/activities.js", "js/maths.js", "js/english.js", "js/chinese.js", "js/k2_reading.js", "js/glyphs.js", "js/write_pad.js", "js/writing.js", "js/pcm.js", "js/voice_limits.js", "js/voice_quest.js", "js/capture-worklet.js", "js/app.js",
+var VERSION = "quest-v14-1";
+var FILES = ["./", "index.html", "css/k1.css", "css/ff.css", "css/coop.css", "css/write.css", "js/store.js", "js/speech.js", "js/art.js", "js/rpg.js", "js/p3_coop.js", "js/coop.js", "js/activities.js", "js/maths.js", "js/english.js", "js/chinese.js", "js/k2_reading.js", "js/glyphs.js", "js/write_pad.js", "js/writing.js", "js/pcm.js", "js/voice_limits.js", "js/voice_quest.js", "js/capture-worklet.js", "js/app.js",
   "audio/manifest.js", "audio/silence.mp3", "icon.svg", "icon.png", "manifest.webmanifest",
   /* Crystal Quest painted art (img/ff/) */
   "img/ff/bg-meadow.webp", "img/ff/bg-sanctum.webp", "img/ff/bg-jade.webp",
@@ -8,7 +8,18 @@ var FILES = ["./", "index.html", "css/k1.css", "css/ff.css", "css/write.css", "j
   "img/ff/hero-female-rare.webp", "img/ff/hero-female-epic.webp", "img/ff/hero-female-legendary.webp",
   "img/ff/wpn-rare.webp", "img/ff/wpn-epic.webp", "img/ff/wpn-legendary.webp", "img/ff/arm-rare.webp", "img/ff/arm-epic.webp", "img/ff/arm-legendary.webp",
   "img/ff/shd-rare.webp", "img/ff/shd-epic.webp", "img/ff/shd-legendary.webp", "img/ff/rel-rare.webp", "img/ff/rel-epic.webp", "img/ff/rel-legendary.webp",
-  "img/ff/boss-slime.webp", "img/ff/boss-golem.webp", "img/ff/boss-owl.webp", "img/ff/boss-fox.webp", "img/ff/boss-knight.webp", "img/ff/boss-dragon.webp"];
+  "img/ff/boss-slime.webp", "img/ff/boss-golem.webp", "img/ff/boss-owl.webp", "img/ff/boss-fox.webp", "img/ff/boss-knight.webp", "img/ff/boss-dragon.webp",
+  /* v14 Mage and Ranger art: 12 class sprites + 18 class gear icons (relic icons stay shared above) */
+  "img/ff/hero-mage-male-rare.webp", "img/ff/hero-mage-male-epic.webp", "img/ff/hero-mage-male-legendary.webp",
+  "img/ff/hero-mage-female-rare.webp", "img/ff/hero-mage-female-epic.webp", "img/ff/hero-mage-female-legendary.webp",
+  "img/ff/hero-ranger-male-rare.webp", "img/ff/hero-ranger-male-epic.webp", "img/ff/hero-ranger-male-legendary.webp",
+  "img/ff/hero-ranger-female-rare.webp", "img/ff/hero-ranger-female-epic.webp", "img/ff/hero-ranger-female-legendary.webp",
+  "img/ff/wpn-mage-rare.webp", "img/ff/wpn-mage-epic.webp", "img/ff/wpn-mage-legendary.webp",
+  "img/ff/arm-mage-rare.webp", "img/ff/arm-mage-epic.webp", "img/ff/arm-mage-legendary.webp",
+  "img/ff/shd-mage-rare.webp", "img/ff/shd-mage-epic.webp", "img/ff/shd-mage-legendary.webp",
+  "img/ff/wpn-ranger-rare.webp", "img/ff/wpn-ranger-epic.webp", "img/ff/wpn-ranger-legendary.webp",
+  "img/ff/arm-ranger-rare.webp", "img/ff/arm-ranger-epic.webp", "img/ff/arm-ranger-legendary.webp",
+  "img/ff/shd-ranger-rare.webp", "img/ff/shd-ranger-epic.webp", "img/ff/shd-ranger-legendary.webp"];
 /* Precache every recorded clip listed in the manifest, so the whole app works offline from the first visit. */
 try {
   importScripts("audio/manifest.js");

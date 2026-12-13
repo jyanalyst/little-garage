@@ -8,6 +8,7 @@
 <title>Crystal Quest 水晶勇者</title>
 <link rel="stylesheet" href="css/k1.css">
 <link rel="stylesheet" href="css/ff.css">
+<link rel="stylesheet" href="css/coop.css">
 <link rel="stylesheet" href="css/write.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -51,6 +52,7 @@
       <button id="wEnBtn" class="quick" type="button"><span class="ico">✍️</span><span>English Writing</span></button>
       <button id="wZhBtn" class="quick" type="button"><span class="ico">✍️</span><span lang="zh-CN">华文写字</span></button>
       <button id="voiceBtn" class="quick vq" type="button"><span class="ico">🎙️</span><span>Voice Quest</span></button>
+      <button id="coopBtn" class="quick coop" type="button" hidden><span class="ico">🤝</span><span>Co-op Boss Quest <small>2 Players</small></span></button>
     </div>
   </section>
 
@@ -77,6 +79,10 @@
 
   <section id="hero" class="screen">
     <div id="heroWrap" class="hero-wrap"></div>
+  </section>
+
+  <section id="coop" class="screen">
+    <div id="coopWrap" class="cq-wrap"></div>
   </section>
 
   <section id="bookdone" class="screen">
@@ -147,6 +153,8 @@
 <script src="js/speech.js"></script>
 <script src="js/art.js"></script>
 <script src="js/rpg.js"></script>
+<script src="js/p3_coop.js"></script>
+<script src="js/coop.js"></script>
 <script src="js/activities.js"></script>
 <script src="js/maths.js"></script>
 <script src="js/english.js"></script>
