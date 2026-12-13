@@ -50,7 +50,7 @@
     document.body.setAttribute("data-screen", id);
     document.body.setAttribute("data-realm", realm);
     screenBusyUntil = 0; // new screen: allow the next intentional tap (busy only blocks mash on the same screen)
-    ["goBtn","heroBtn","homeBtn","hearBtn","grownBtn","grownBtn2","playerChip"].forEach(function (id) { var el = $(id); if (el) el._k1TapAt = 0; });
+    ["goBtn","heroBtn","homeBtn","hearBtn","grownBtn","grownBtn2","playerChip","wEnBtn","wZhBtn","voiceBtn"].forEach(function (id) { var el = $(id); if (el) el._k1TapAt = 0; });
     $("backBtn").hidden = !back; $("backBtn").onclick = back ? function () { if (isScreenBusy()) return; screenBusy(); location.hash = back; } : null; // busy checked before set
     $("homeBtn").hidden = id === "home" || id === "gate" || id === "parent" || id === "who" || id === "newplayer";
     $("crumbs").innerHTML = (crumbs || []).map(esc).join(' <span class="sep">›</span> ');
@@ -73,6 +73,22 @@
   tap($("heroBtn"), function () { Speech.say(K1.UI.stickerBook, null, { force: true }); location.hash = "#hero"; }, { nav: true });
   tap($("grownBtn"), function () { location.hash = "#gate"; }, { nav: true });
   tap($("grownBtn2"), function () { location.hash = "#gate"; }, { nav: true });
+  tap($("wEnBtn"), function () { Speech.say([["Writing.", "en"]], null, { force: true }); location.hash = "#t/en/write"; }, { nav: true });
+  tap($("wZhBtn"), function () { Speech.say([["写字。", "zh"]], null, { force: true }); location.hash = "#t/zh/write"; }, { nav: true });
+  tap($("voiceBtn"), function () { Speech.say([["Voice quest.", "en"]], null, { force: true }); location.hash = "#voice"; }, { nav: true });
+  /* Voice Quest hub: English or 华文 (the hold-to-talk activities live in each subject's "voice" topic) */
+  function drawVoiceHub() {
+    setRealm("");
+    $("subjectTitle").textContent = "Voice Quest 🎙️";
+    var box = $("topicList"); box.innerHTML = ""; box.classList.remove("many");
+    [["en", "English 🎙️", [["English.", "en"]]], ["zh", "华文 说一说 🎙️", [["华文。", "zh"]]]].forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "tile vq-tile"; b.setAttribute("data-topic", x[0] + "-voice");
+      b.innerHTML = '<span class="tile-name">' + esc(x[1]) + '</span><span class="tile-go">' + RPG.bossImg(RPG.bossFor(x[0], "voice").id, "mini") + '</span>';
+      tap(b, function () { Speech.say(x[2], null, { force: true }); location.hash = "#t/" + x[0] + "/voice"; }, { nav: true });
+      box.appendChild(b);
+    });
+    show("subject", ["Home", "Voice Quest"], "#home"); setHear([["Voice quest.", "en"]]);
+  }
 
   /* ---------- Level 2: English / Maths / Chinese ---------- */
   var SUBJ_REALM = { en: ["Crystal Meadow", "水晶草原"], ma: ["Crystal Sanctum", "水晶圣殿"], zh: ["Jade Temple", "翡翠神殿"] };
@@ -91,7 +107,7 @@
     var s = K1.subject(sid); if (!s) { location.hash = "#subjects"; return; }
     setRealm(sid);
     $("subjectTitle").textContent = s.name;
-    var box = $("topicList"); box.innerHTML = "";
+    var box = $("topicList"); box.innerHTML = ""; box.classList.toggle("many", s.topics.length > 9);
     s.topics.forEach(function (t) {
       var open = t.acts.length > 0, b = document.createElement("button"); b.type = "button";
       b.className = "tile" + (open ? "" : " soon"); b.setAttribute("data-topic", t.id); b.disabled = !open;
@@ -211,6 +227,7 @@
     if (play.phase === "check") {
       var it = play.checks && play.checks[play.item];
       if (it && play.results.length === play.item) play.results.push({ label: it.label, result: "kept" });
+      clearKind();
       play.advancing = false; nextItem(); return;
     }
     if (document.querySelector("#stage .to-check")) { startCheck(); return; }
@@ -516,10 +533,13 @@
     play.heroHits = 0; play.bossHits = 0; play.lastHit = "";
     play.checks = K1.pick(play.a.check, K1.CHECK_N, seedM ? K1.mulberry(+seedM[1]) : undefined); // 6 of the pool, no repeats this run
     play.plan = RPG.battlePlan(RPG.get(), play.checks.length); play.bhp = play.plan.maxHp; play.hmax = play.plan.heroMax; play.hhp = play.hmax;
+    if (play.a.voice) VoiceQuest.begin(play.a.lang); // inside the tap: audio and the mic need it on iPad (free mode if the Grok voice can't be used)
     syncKeep(); drawItem();
   }
   function drawItem() {
     var a = play.a, it = play.checks[play.item]; play.miss = 0; play.busy = false; play.reveal = false; play.advancing = false;
+    clearKind();
+    if (it.kind) { drawKind(a, it); return; }
     var promptHtml = a.lang === "zh" ? zhText({ zh: it.ask, py: it.askPy }) : esc(it.ask);
     var scene = it.scene ? sceneHtml(it.scene) : it.n ? '<div class="carpark small">' + range(it.n).map(function (i) { return '<button type="button" class="park-car" data-i="' + i + '">' + Art.gem(["red", "blue", "yellow", "green", "orange"][i % 5]) + '</button>'; }).join("") + '</div>' : '';
     var arenaHtml = RPG.arena({ hero: RPG.get(), boss: play.boss, bhp: play.bhp, bmax: play.plan.maxHp, hhp: play.hhp, hmax: play.hmax, last: play.lastHit });
@@ -538,14 +558,7 @@
     var opts = [].slice.call(document.querySelectorAll("#stage .option")), rightBtn = opts.filter(function (x) { return x.getAttribute("data-opt") === it.answer; })[0];
     if (!rightBtn) return; // no matching card: Keep going is the way forward, never a dead tap
     if (play.reveal && !right) return; // after the answer is shown only the answer can be tapped
-    if (right) {
-      play.busy = true; b.classList.remove("hint"); b.classList.add("yes"); heroStrike();
-      play.results.push({ label: it.label, result: play.reveal ? "shown" : play.miss ? "hint" : "first" });
-      var P = play, itemAt = P.item, went = false; // move on when "Yes!" ends, or after a fallback if the audio never reports its end
-      var go = function () { if (went || play !== P || P.phase !== "check" || P.item !== itemAt) return; went = true; setTimeout(function () { if (play === P && P.phase === "check" && P.item === itemAt) nextItem(); }, Speech.test ? 0 : 400); };
-      Speech.say(it.yes, go, { force: true }); setTimeout(function () { if (!went && play === P && P.item === itemAt) { P.lockFallbacks = (P.lockFallbacks || 0) + 1; go(); } }, maxMs(it.yes));
-      return;
-    }
+    if (right) { b.classList.remove("hint"); b.classList.add("yes"); succeed(it); return; }
     play.miss++; bossStrike();
     b.classList.add("dim", "soft-no"); b.disabled = true;
     Speech.stop(); lockOpts(true); var P = play, my = ++P.lockSeq, miss = P.miss; // calm pause: no sound, no red, cards resting
@@ -565,6 +578,158 @@
         });
       }
     }, PAUSE);
+  }
+  /* a right answer of any kind: the Warrior attacks (+15 XP), the item is logged, and the battle moves on when "Yes!" ends */
+  function succeed(it) {
+    if (!play || play.busy || play.advancing || play.phase !== "check") return;
+    play.busy = true; heroStrike();
+    play.results.push({ label: it.label, result: play.reveal ? "shown" : play.miss ? "hint" : "first" });
+    var P = play, itemAt = P.item, went = false; // move on when "Yes!" ends, or after a fallback if the audio never reports its end
+    var go = function () { if (went || play !== P || P.phase !== "check" || P.item !== itemAt) return; went = true; setTimeout(function () { if (play === P && P.phase === "check" && P.item === itemAt) nextItem(); }, Speech.test ? 0 : 400); };
+    Speech.say(it.yes, go, { force: true }); setTimeout(function () { if (!went && play === P && P.item === itemAt) { P.lockFallbacks = (P.lockFallbacks || 0) + 1; go(); } }, maxMs(it.yes));
+  }
+
+  /* ---------- writing and Voice Quest cards (check items with a "kind") ----------
+     trace: the canvas (js/write_pad.js). Lifting the pencil checks the work (generous); Done checks too. A miss is never a boss attack:
+       first miss = the stroke demo again and a hint, second miss = the guide glows and the check gets easier (hint-then-reveal).
+     build: letter / character tiles in order. A wrong tile is a boss attack (Crystal Shield: never below 1 HP), then the next tile's
+       sound and a glow; a second miss shows the answer (only the right tile can be tapped).
+     say: Voice Quest hold-to-talk (js/voice_quest.js): the Grok voice when allowed, otherwise the free iPad voice. Never a miss. */
+  function clearKind() {
+    if (!play) return;
+    if (play.pad) { play.pad.destroy(); play.pad = null; }
+    if (play.vqItem) { play.vqItem.cancel(); play.vqItem = null; }
+    clearTimeout(play.peekT);
+  }
+  function free() { return play && play.phase === "check" && !play.locked && !play.busy && !play.advancing; }
+  function toolBtn(id, ico, label, cls) { return '<button type="button" class="wk-tool' + (cls ? " " + cls : "") + '" id="' + id + '"><span class="wt-ico">' + ico + '</span><span class="wt-lbl">' + label + '</span></button>'; }
+  function picHtml(it) { return it.pic ? '<span class="wk-pic">' + it.pic + '</span>' : ''; }
+  function drawKind(a, it) {
+    var arenaHtml = RPG.arena({ hero: RPG.get(), boss: play.boss, bhp: play.bhp, bmax: play.plan.maxHp, hhp: play.hhp, hmax: play.hmax, last: play.lastHit });
+    var zh = a.lang === "zh", body = "";
+    if (it.kind === "trace") {
+      var tip = it.script === "zh" ? '<span class="wk-chip" id="wkChip">' + (it.dictation ? "🔊 听一听，写一写" : esc(it.py) + " · " + esc(it.meaning)) + '</span>' : "";
+      var ask = it.script === "zh" ? (it.dictation ? "听写 🔊" : '<span class="hz-ask">' + esc(it.text) + '</span>') : esc(it.ask);
+      var tools = it.script === "zh"
+        ? toolBtn("wkReplay", "🔁", "笔顺 Replay") + (it.dictation ? toolBtn("wkPeek", "👀", "Peek 看一看") : toolBtn("wkGuide", "🌫️", "Fade 淡化")) + toolBtn("wkClear", "🧽", "Clear 擦掉") + toolBtn("wkMic", "🎙️", "Say it 说一说") + toolBtn("wkDone", "✅", "Done 写好了", "go")
+        : toolBtn("wkReplay", "🔁", "Replay Guide") + (it.dictation ? toolBtn("wkPeek", "👀", "Peek") : toolBtn("wkGuide", "👁️", "Guide On")) + toolBtn("wkClear", "🧽", "Clear") + toolBtn("wkMic", "🎙️", "Say it") + toolBtn("wkDone", "✅", "Done", "go");
+      body = '<div class="wk-head">' + picHtml(it) + '<p class="ask wk-ask" id="wkAsk">' + ask + '</p>' + tip + '</div>' +
+        '<div class="options wk-area locked" data-kind="trace"><div class="wk-pad wk-pad-' + it.script + '" id="wkPad"></div><div class="wk-tools">' + tools + '</div></div>';
+    } else if (it.kind === "build") {
+      var slots = it.parts.map(function (x, i) { return '<span class="wb-slot' + (it.lang === "zh" ? " zh" : "") + '" data-i="' + i + '">' + (it.hidden ? "?" : "") + '</span>'; }).join("");
+      var order = K1.shuffle(it.tiles.map(function (t, k) { return { t: t, k: k }; }), seedM ? K1.mulberry(+seedM[1] + play.item) : undefined);
+      var ask2 = it.hidden ? (zh ? "听写 🔊" : "🔊 " + esc(it.ask)) : (zh ? zhText({ zh: it.ask, py: it.askPy }) : esc(it.ask));
+      body = '<div class="wk-head">' + picHtml(it) + '<p class="ask wk-ask" id="wkAsk">' + ask2 + '</p>' + (it.hidden ? toolBtn("wkPeek", "👀", zh ? "Peek 看一看" : "Peek", "inline") : "") + toolBtn("wkMic", "🎙️", zh ? "说一说" : "Say it", "inline") + '</div>' +
+        '<div class="wb-slots" id="wbSlots">' + slots + '</div>' +
+        '<div class="options wb-tiles locked" data-kind="build">' + order.map(function (o) { return '<button type="button" class="option wb-tile' + (it.lang === "zh" ? " zh" : "") + '" data-t="' + esc(o.t) + '" data-k="' + o.k + '">' + esc(o.t) + '</button>'; }).join("") + '</div>';
+    } else if (it.kind === "say") {
+      var txt = zh ? zhText({ zh: it.text, py: it.py }) : esc(it.text);
+      body = (it.talk ? '<p class="ask wk-ask vq-q">' + (zh ? zhText({ zh: it.question, py: null }) : esc(it.question)) + '</p>' : '<p class="ask wk-ask">' + (zh ? zhText({ zh: it.ask, py: it.askPy }) : esc(it.ask)) + '</p>') +
+        '<div class="vq-card"><span class="vq-pic">' + it.pic + '</span><span class="vq-text' + (zh ? " zh" : "") + '">' + txt + '</span></div>' +
+        '<div class="options vq-row locked" data-kind="say"><button type="button" class="vq-hold" id="vqHold" data-state="ready"><span class="vq-ring"></span><span class="vq-ico">🎙️</span><span class="vq-lbl">' + VoiceQuest.MSG[it.lang].ready + '</span></button>' +
+        '<button type="button" class="vq-said big go" id="vqSaid" hidden><span class="ico">✅</span><span>' + VoiceQuest.MSG[it.lang].said + '</span></button></div><p class="vq-msg" id="vqMsg" aria-live="polite"></p>';
+    }
+    stage(arenaHtml + '<div class="qcard wk-card wk-' + it.kind + '" data-kind="' + it.kind + '">' + body + '</div>', "check kind-" + it.kind);
+    setHear(it.kind === "say" ? it.model : it.prompt);
+    if (it.kind === "trace") setupTrace(a, it);
+    else if (it.kind === "build") setupBuild(a, it);
+    else setupSay(a, it);
+  }
+  function setupTrace(a, it) {
+    var P = play, zh = it.script === "zh";
+    var pad = play.pad = WritePad.create($("wkPad"), { script: it.script, text: it.text, guide: it.guide, instant: Speech.test, enabled: free,
+      onLift: function () { if (play === P && pad.passes()) traceDone(it, pad); } });
+    if (!pad) { succeed(it); return; }
+    tap($("wkReplay"), function () { if (!free()) return; pad.replay(); });
+    tap($("wkClear"), function () { if (!free()) return; pad.clear(); });
+    var gb = $("wkGuide");
+    if (gb) tap(gb, function () {
+      if (!free()) return;
+      var next = zh ? { full: "faded", faded: "off", off: "full" }[pad.guide()] : pad.guide() === "off" ? "full" : "off";
+      pad.setGuide(next);
+      gb.querySelector(".wt-lbl").textContent = zh ? (next === "full" ? "Fade 淡化" : next === "faded" ? "Hide 藏起来" : "Show 显示") : (next === "off" ? "Guide Off" : "Guide On");
+      gb.setAttribute("data-guide", next);
+    });
+    var pk = $("wkPeek");
+    if (pk) tap(pk, function () {
+      if (!free()) return;
+      play.miss = Math.max(play.miss, 1); pad.peek(1800);
+      var askEl = $("wkAsk"), chip = $("wkChip"), was = askEl.innerHTML;
+      askEl.innerHTML = zh ? '<span class="hz-ask">' + esc(it.text) + '</span>' : esc(it.text); if (chip) chip.textContent = zh ? it.py + " · " + it.meaning : "";
+      clearTimeout(play.peekT); play.peekT = setTimeout(function () { if ($("wkAsk") === askEl) { askEl.innerHTML = was; if (chip) chip.textContent = "🔊 听一听，写一写"; } }, 1800);
+      Speech.say([it.sayIt], null, { force: true });
+    });
+    VoiceQuest.mini($("wkMic"), it.sayIt[1], it.sayIt[0]);
+    tap($("wkDone"), function () {
+      if (!free()) return;
+      if (pad.passes()) { traceDone(it, pad); return; }
+      if (!pad.inkCount()) { sayLocked(zh ? [["从绿色的点开始写。", "zh"]] : [["Start at the green dot.", "en"]]); return; }
+      play.miss++;
+      pad.clear();
+      if (play.miss === 1) { pad.setGuide(it.guide === "faded" ? "faded" : "full"); sayLocked(it.hint, function () { pad.replay(); lockOpts(false); }); }
+      else { play.reveal = true; pad.setEasy(true); pad.setGuide("full"); pad.glow(true); sayLocked(it.reveal); }
+    });
+    sayLocked(it.prompt, function () { if (play === P && play.pad === pad) { if (it.guide !== "faded") pad.replay(); lockOpts(false); } });
+  }
+  function traceDone(it, pad) {
+    if (!free()) return;
+    pad.glow(false);
+    var card = document.querySelector("#stage .wk-card"); if (card) card.classList.add("yes");
+    var askEl = $("wkAsk"); if (askEl && it.dictation) askEl.innerHTML = it.script === "zh" ? '<span class="hz-ask">' + esc(it.text) + '</span>' : esc(it.text);
+    succeed(it);
+  }
+  function setupBuild(a, it) {
+    var P = play, next = 0, tiles = [].slice.call(document.querySelectorAll("#stage .wb-tile")), zh = it.lang === "zh";
+    play.wbNext = function () { return next; };
+    function want() { return it.parts[next]; }
+    function marks() {
+      tiles.forEach(function (b) { b.classList.remove("hint", "reveal"); if (!b.classList.contains("used")) { b.classList.remove("dim"); b.disabled = false; } });
+      if (next >= it.parts.length) return;
+      var right = tiles.filter(function (b) { return !b.classList.contains("used") && b.getAttribute("data-t") === want(); });
+      if (play.reveal) {
+        tiles.forEach(function (b) { if (!b.classList.contains("used") && right.indexOf(b) < 0) { b.classList.add("dim"); b.disabled = true; } });
+        if (right[0]) right[0].classList.add("reveal");
+      } else if (play.miss && right[0]) right[0].classList.add("hint");
+    }
+    tiles.forEach(function (b) {
+      tap(b, function () {
+        if (!free() || b.classList.contains("used") || next >= it.parts.length) return;
+        if (b.getAttribute("data-t") === want()) {
+          b.classList.add("used"); b.disabled = true;
+          var slot = document.querySelector('#wbSlots .wb-slot[data-i="' + next + '"]'); if (slot) { slot.textContent = want(); slot.classList.add("on"); }
+          next++;
+          if (next >= it.parts.length) { var card = document.querySelector("#stage .wk-card"); if (card) card.classList.add("yes"); var askEl = $("wkAsk"); if (askEl && it.hidden) askEl.innerHTML = zh ? zhText({ zh: it.answer, py: it.py }) : esc(it.answer); succeed(it); return; }
+          marks(); Speech.say(it.partSay(next - 1), null, { force: true });
+          return;
+        }
+        if (play.reveal) return;
+        play.miss++; bossStrike();
+        b.classList.add("soft-no"); setTimeout(function () { b.classList.remove("soft-no"); }, 650);
+        if (play.miss >= 2) play.reveal = true;
+        lockOpts(true); var my = ++P.lockSeq;
+        setTimeout(function () {
+          if (play !== P || my !== P.lockSeq) return;
+          marks(); sayLocked(play.reveal ? it.reveal : it.hintFor(next));
+        }, Math.min(PAUSE, 700));
+      });
+    });
+    var pk = $("wkPeek");
+    if (pk) tap(pk, function () {
+      if (!free()) return;
+      play.miss = Math.max(play.miss, 1);
+      var askEl = $("wkAsk"), was = askEl.innerHTML; askEl.innerHTML = zh ? zhText({ zh: it.answer, py: it.py }) : esc(it.answer);
+      clearTimeout(play.peekT); play.peekT = setTimeout(function () { if ($("wkAsk") === askEl && next < it.parts.length) askEl.innerHTML = was; }, 1800);
+      Speech.say([it.sayIt], null, { force: true });
+    });
+    VoiceQuest.mini($("wkMic"), it.sayIt[1], it.sayIt[0]);
+    sayLocked(it.prompt);
+  }
+  function setupSay(a, it) {
+    var P = play;
+    play.vqItem = VoiceQuest.item({ text: it.text, lang: it.lang, talk: it.talk, question: it.question, turns: it.turns, hint: it.hint },
+      { hold: $("vqHold"), said: $("vqSaid"), msg: $("vqMsg"), enabled: free },
+      function (how) { if (play !== P) return; play.vqHow = (play.vqHow || []).concat([how]); var c = document.querySelector("#stage .wk-card"); if (c) c.classList.add("yes"); succeed(it); });
+    sayLocked(it.prompt);
   }
   function countAlong(it) { // hint for counting: the cars light up one by one while the voice counts (answers locked until the end)
     var cars = [].slice.call(document.querySelectorAll("#stage .park-car")), i = 0, lines = it.hint.slice(), first = lines.shift();
@@ -586,7 +751,7 @@
     if (play.item < play.checks.length) drawItem(); else finishActivity();
   }
   function finishActivity() {
-    var a = play.a;
+    var a = play.a; clearKind(); if (a.voice) VoiceQuest.end();
     K1Store.addLog({ subject: a.subject, topic: a.topic, act: a.id, title: a.title, done: true, items: play.results });
     K1Store.markFinished(a.id);
     // HP 0: the boss bursts into light, then the victory and loot screen (straight away under test)
@@ -667,6 +832,7 @@
   tap($("leaveYes"), function () {
     $("leave").hidden = true;
     if (play) K1Store.addLog({ subject: play.a.subject, topic: play.a.topic, act: play.id, title: play.a.title, done: false, items: play.results || [] });
+    if (play) clearKind(); VoiceQuest.end();
     play = null; Speech.stop(); location.hash = "#home";
   });
   tap($("hearBtn"), function () {
@@ -829,7 +995,18 @@
           (Object.keys(x.shown).length ? (Object.keys(x.hint).length ? "; " : "") + "answer shown for " + esc(Object.keys(x.shown).join(", ")) : "") + "</li>"; }).join("") + "</ul>" : "<p>Nothing so far.</p>");
     box.appendChild(h);
   }
+  /* Voice Quest status for grown-ups only: the mode (Grok voice or the free iPad fallback), why, and the US$5 monthly budget left */
+  function drawVoiceStatus() {
+    var el = $("vqStatus"); if (!el) return;
+    el.innerHTML = VoiceQuest.statusText().map(function (l) { return "<span>" + esc(l) + "</span>"; }).join("<br>");
+    el.setAttribute("data-mode", VoiceQuest.mode()); el.setAttribute("data-reason", VoiceQuest.reason());
+    $("vqForget").hidden = !VoiceQuest.hasCode();
+  }
+  $("vqSave").onclick = function () { var v = $("vqCode").value; if (!v.trim()) return; $("vqCode").value = ""; VoiceQuest.setCode(v).then(drawVoiceStatus); drawVoiceStatus(); };
+  $("vqForget").onclick = function () { VoiceQuest.setCode("").then(drawVoiceStatus); };
+  $("vqCheck").onclick = function () { VoiceQuest.refresh().then(drawVoiceStatus); };
   function drawParent() {
+    VoiceQuest.refresh().then(drawVoiceStatus); drawVoiceStatus();
     var list = K1Store.players();
     if (!child || !K1Store.player(child)) child = K1Store.current() || (list[0] && list[0].id) || null;
     var tabs = $("childTabs"); tabs.innerHTML = "";
@@ -860,11 +1037,11 @@
   }
 
   /* ---------- router ---------- */
-  var NEED_PLAYER = /^#(home|subjects|s\/|t\/|play\/|stickers|hero|bookdone)/;
+  var NEED_PLAYER = /^#(home|subjects|s\/|t\/|play\/|stickers|hero|bookdone|voice)/;
   function route() {
     var h = location.hash || "#who", m;
     $("leave").hidden = true;
-    if (h !== "#play" && !/^#play\//.test(h)) { if (play && play.phase !== "sticker" && play.phase !== "end") play = null; }
+    if (h !== "#play" && !/^#play\//.test(h)) { if (play && play.phase !== "sticker" && play.phase !== "end") { clearKind(); play = null; } VoiceQuest.end(); }
     if (h !== "#parent") gateOpen = false;
     if (!/^#(s|t|play)\//.test(h)) setRealm("");
     if (NEED_PLAYER.test(h) && !K1Store.current()) { location.hash = "#who"; return; }
@@ -876,6 +1053,7 @@
     else if ((m = /^#t\/(\w+)\/(\w+)$/.exec(h))) drawTopic(m[1], m[2]);
     else if ((m = /^#play\/([\w-]+)$/.exec(h))) { if (!play || play.id !== m[1]) startPlay(m[1]); }
     else if (h === "#hero") { heroSel = null; drawHero(); }
+    else if (h === "#voice") drawVoiceHub();
     else if (h === "#stickers" || /^#rally/.test(h)) location.hash = "#hero"; // old bookmarks: the Treasure Chest and the old rally now open Hero & Gear
     else if (h === "#gate") { show("gate", ["Grown-ups"], K1Store.current() ? "#home" : "#who"); setHear(null); }
     else if (h === "#parent") { if (gateOpen) drawParent(); else location.hash = "#gate"; }
@@ -896,5 +1074,6 @@
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
   if (seedM) RPG.seed(+seedM[1]); // tests: the same seed rolls the same hits and loot
-  window.__k1 = { rpg: RPG, PAUSE: PAUSE, get play() { return play; }, said: Speech.said, stats: Speech.stats, store: K1Store, screenBusy: isScreenBusy, TAP_MS: TAP_MS };
+  VoiceQuest.refresh(); // no network at all unless a grown-up typed a family code
+  window.__k1 = { rpg: RPG, PAUSE: PAUSE, get play() { return play; }, said: Speech.said, stats: Speech.stats, store: K1Store, screenBusy: isScreenBusy, TAP_MS: TAP_MS, vq: VoiceQuest, get pad() { return play && play.pad; } };
 })();

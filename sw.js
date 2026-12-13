@@ -1,6 +1,6 @@
 /* Offline cache (same pattern as the picture book's sw.js): bump VERSION whenever any file changes. */
-var VERSION = "quest-v12-1";
-var FILES = ["./", "index.html", "css/k1.css", "css/ff.css", "js/store.js", "js/speech.js", "js/art.js", "js/rpg.js", "js/activities.js", "js/maths.js", "js/english.js", "js/chinese.js", "js/k2_reading.js", "js/app.js",
+var VERSION = "quest-v13-1";
+var FILES = ["./", "index.html", "css/k1.css", "css/ff.css", "css/write.css", "js/store.js", "js/speech.js", "js/art.js", "js/rpg.js", "js/activities.js", "js/maths.js", "js/english.js", "js/chinese.js", "js/k2_reading.js", "js/glyphs.js", "js/write_pad.js", "js/writing.js", "js/pcm.js", "js/voice_limits.js", "js/voice_quest.js", "js/capture-worklet.js", "js/app.js",
   "audio/manifest.js", "audio/silence.mp3", "icon.svg", "icon.png", "manifest.webmanifest",
   /* Crystal Quest painted art (img/ff/) */
   "img/ff/bg-meadow.webp", "img/ff/bg-sanctum.webp", "img/ff/bg-jade.webp",
@@ -37,6 +37,7 @@ function rangeResponse(req, resp) {
 }
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
+  if (/\/api\//.test(new URL(e.request.url).pathname)) return; // Voice Quest server calls are never cached
   var isRange = e.request.headers.has("range");
   // ignoreSearch: index.html?test=1 etc. still comes from the cache when offline
   e.respondWith(caches.open(VERSION).then(function (c) { return c.match(e.request.url, { ignoreSearch: true }); }).then(function (r) {

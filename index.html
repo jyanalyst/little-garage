@@ -8,6 +8,7 @@
 <title>Crystal Quest 水晶勇者</title>
 <link rel="stylesheet" href="css/k1.css">
 <link rel="stylesheet" href="css/ff.css">
+<link rel="stylesheet" href="css/write.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
@@ -45,6 +46,11 @@
       <button id="goBtn" class="big go" type="button"><span class="ico">⚔️</span><span>Start Quest</span></button>
       <button id="heroBtn" class="big book" type="button"><span class="ico">🛡️</span><span>Hero &amp; Gear <span lang="zh-CN" class="zh-mini">装备</span></span></button>
       <button id="grownBtn" class="big plain log" type="button"><span class="ico">📜</span><span>Quest Log <small>Grown-ups</small></span></button>
+    </div>
+    <div class="quick-row">
+      <button id="wEnBtn" class="quick" type="button"><span class="ico">✍️</span><span>English Writing</span></button>
+      <button id="wZhBtn" class="quick" type="button"><span class="ico">✍️</span><span lang="zh-CN">华文写字</span></button>
+      <button id="voiceBtn" class="quick vq" type="button"><span class="ico">🎙️</span><span>Voice Quest</span></button>
     </div>
   </section>
 
@@ -107,6 +113,15 @@
       <button id="saveEdit" type="button" class="small-btn">Save name and colour</button>
       <button id="delBtn" class="hold small-hold" type="button"><span class="hold-fill"></span><span class="hold-txt">Hold to delete this player</span></button>
     </div>
+    <h3>Voice Quest (hold-to-talk) · all children on this iPad</h3>
+    <div class="settings vq-settings">
+      <p id="vqStatus" class="vq-status">Voice mode: checking…</p>
+      <label>Family code <input id="vqCode" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="only on the family's Vercel server"></label>
+      <button id="vqSave" type="button" class="small-btn">Save code</button>
+      <button id="vqForget" type="button" class="small-btn">Forget code on this iPad</button>
+      <button id="vqCheck" type="button" class="small-btn">Check now</button>
+      <p class="soft small vq-note">The Grok voice (luna) is used only when this app runs on its own Vercel server and a family code is saved here. It stops by itself at US$5 per Singapore calendar month (plus a 10-minute daily soft cap). Without it, Voice Quest uses the iPad's own voice and speech recognition for free: same quests, same XP and loot. No audio, words or transcripts are saved. Sit with your child; headphones help.</p>
+    </div>
     <h3>Log for this child</h3>
     <div id="logWrap"><table id="logTable"><thead><tr><th>When</th><th>Subject</th><th>Activity</th><th>Done</th><th>Needed a hint</th><th>Answer shown</th></tr></thead><tbody></tbody></table>
       <p id="logEmpty" class="soft">Nothing yet.</p></div>
@@ -137,6 +152,12 @@
 <script src="js/english.js"></script>
 <script src="js/chinese.js"></script>
 <script src="js/k2_reading.js"></script>
+<script src="js/glyphs.js"></script>
+<script src="js/write_pad.js"></script>
+<script src="js/writing.js"></script>
+<script src="js/pcm.js"></script>
+<script src="js/voice_limits.js"></script>
+<script src="js/voice_quest.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
