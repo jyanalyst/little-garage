@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Little Garage 小车库</title>
+<title>Crystal Quest 水晶勇者</title>
 <link rel="stylesheet" href="css/k1.css">
-<link rel="stylesheet" href="css/rally.css">
+<link rel="stylesheet" href="css/ff.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="apple-mobile-web-app-title" content="Little Garage">
+<meta name="apple-mobile-web-app-title" content="Crystal Quest">
 </head>
 <body>
 <header id="bar">
   <button id="backBtn" class="round" type="button" aria-label="Back">⬅</button>
   <button id="homeBtn" class="round" type="button" aria-label="Home">🏠</button>
   <nav id="crumbs" aria-label="Where am I"></nav>
-  <button id="keepBtn" class="keep-going" type="button" hidden>🚗 Keep going</button>
+  <button id="keepBtn" class="keep-going" type="button" hidden>🛡️ Keep going</button>
   <button id="hearBtn" class="round" type="button" aria-label="Hear it again">🔊</button>
 </header>
 
@@ -31,26 +31,25 @@
 
   <section id="newplayer" class="screen">
     <h2>New player</h2>
-    <p class="soft">Pick a colour for your car.</p>
-    <div id="colorPick" class="color-pick"></div>
+    <p class="soft">Pick your Warrior, then a crest colour.</p>
+    <div class="np-row"><div id="genderPick" class="gender-pick"></div><div id="colorPick" class="color-pick"></div></div>
     <label class="name-field">First name <span class="soft small">(optional, kept on this iPad only)</span><br>
       <input id="newName" type="text" maxlength="12" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" placeholder="First name"></label>
-    <div class="menu-big"><button id="newGo" class="big go" type="button" disabled><span class="ico">🚗</span><span>Let's go</span></button></div>
+    <div class="menu-big"><button id="newGo" class="big go" type="button" disabled><span class="ico">⚔️</span><span>Let's go</span></button></div>
   </section>
 
   <section id="home" class="screen">
     <button id="playerChip" class="player-chip" type="button" aria-label="Change player"></button>
-    <div class="road-title"><h1>Little Garage <span lang="zh-CN">小车库</span></h1><div class="title-car" id="titleCar"></div></div>
-    <div class="menu-big">
-      <button id="goBtn" class="big go" type="button"><span class="ico">🚗</span><span>Let's go</span></button>
-      <button id="bookBtn" class="big book" type="button"><span class="ico">⭐</span><span>Sticker book</span></button>
-      <button id="rallyBtn" class="big rally" type="button"><span class="ico"><img src="img/curlings/egg.webp" alt="" draggable="false"></span><span>Curling Rally</span></button>
+    <div class="quest-title"><h1 class="ff-logo">Crystal Quest <span lang="zh-CN">水晶勇者</span></h1><div class="title-art" id="titleArt"></div></div>
+    <div class="menu-big ff-menu">
+      <button id="goBtn" class="big go" type="button"><span class="ico">⚔️</span><span>Start Quest</span></button>
+      <button id="heroBtn" class="big book" type="button"><span class="ico">🛡️</span><span>Hero &amp; Gear <span lang="zh-CN" class="zh-mini">装备</span></span></button>
+      <button id="grownBtn" class="big plain log" type="button"><span class="ico">📜</span><span>Quest Log <small>Grown-ups</small></span></button>
     </div>
-    <button id="grownBtn" class="grown" type="button">🔒 Grown-ups</button>
   </section>
 
   <section id="subjects" class="screen">
-    <h2>Pick a road</h2>
+    <h2>Pick a quest</h2>
     <div id="subjectList" class="subject-list"></div>
   </section>
 
@@ -61,6 +60,7 @@
 
   <section id="topic" class="screen">
     <h2 id="topicTitle"></h2>
+    <div id="bossBanner" class="boss-banner"></div>
     <div id="actList" class="act-list"></div>
   </section>
 
@@ -69,30 +69,18 @@
     <p id="caption" class="caption" aria-live="polite"></p>
   </section>
 
-  <section id="stickers" class="screen">
-    <h2>My sticker book</h2>
-    <div id="stickerGrid" class="sticker-grid"></div>
-    <p id="stickerEmpty" class="soft">Finish a game to get your first sticker.</p>
+  <section id="hero" class="screen">
+    <div id="heroWrap" class="hero-wrap"></div>
   </section>
 
   <section id="bookdone" class="screen">
     <h2>红车比赛</h2>
-    <div class="bookdone-car" id="bookdoneCar"></div>
+    <div class="bookdone-art" id="bookdoneArt"></div>
     <p class="soft big-text">Did you finish the story? 故事讲完了吗？</p>
     <div class="menu-big">
       <button id="bookYes" class="big go" type="button"><span class="ico">✅</span><span>Yes, 完了</span></button>
-      <button id="bookNo" class="big plain" type="button"><span class="ico">🚗</span><span>Not yet</span></button>
+      <button id="bookNo" class="big plain" type="button"><span class="ico">📜</span><span>Not yet</span></button>
     </div>
-  </section>
-
-  <section id="rally" class="screen">
-    <h2>Curling Rally <span class="zh-sub">🏁</span></h2>
-    <div id="rallySetup"></div>
-  </section>
-
-  <section id="rallyplay" class="screen">
-    <div id="rallyTrack" class="rr-track"></div>
-    <div id="rallyQ" class="rr-qwrap"></div>
   </section>
 
   <section id="gate" class="screen">
@@ -102,11 +90,10 @@
   </section>
 
   <section id="parent" class="screen">
-    <h2>Grown-ups: progress</h2>
+    <h2>Quest Log · Grown-ups</h2>
     <p class="soft small">Kept on this iPad only (no account, no network). Shows one child at a time.</p>
     <div id="childTabs" class="child-tabs" role="tablist" aria-label="Choose a child"></div>
     <div id="progress" class="progress"></div>
-    <div id="rallyParent" class="rally-parent"></div>
     <h3>Settings for this child</h3>
     <div class="settings">
       <label class="toggle"><input type="checkbox" id="pinyinToggle"> Show pinyin in Chinese games</label>
@@ -117,14 +104,14 @@
     <div class="settings edit-player">
       <label>Name <input id="editName" type="text" maxlength="12" autocomplete="off" spellcheck="false"></label>
       <div id="editColors" class="color-pick small-pick"></div>
-      <button id="saveEdit" type="button" class="small-btn">Save name and car</button>
+      <button id="saveEdit" type="button" class="small-btn">Save name and colour</button>
       <button id="delBtn" class="hold small-hold" type="button"><span class="hold-fill"></span><span class="hold-txt">Hold to delete this player</span></button>
     </div>
     <h3>Log for this child</h3>
     <div id="logWrap"><table id="logTable"><thead><tr><th>When</th><th>Subject</th><th>Activity</th><th>Done</th><th>Needed a hint</th><th>Answer shown</th></tr></thead><tbody></tbody></table>
       <p id="logEmpty" class="soft">Nothing yet.</p></div>
     <div class="parent-foot">
-      <button id="clearBtn" class="hold small-hold" type="button"><span class="hold-fill"></span><span class="hold-txt">Hold to clear this child's log and stickers</span></button>
+      <button id="clearBtn" class="hold small-hold" type="button"><span class="hold-fill"></span><span class="hold-txt">Hold to clear this child's log (hero and gear stay)</span></button>
       <button id="parentDone" class="small-btn" type="button">Back to the child menu</button>
     </div>
   </section>
@@ -135,7 +122,7 @@
     <p class="big-text">Go home? 回家？</p>
     <div class="menu-big">
       <button id="leaveYes" class="big plain" type="button"><span class="ico">🏠</span><span>Home</span></button>
-      <button id="leaveNo" class="big go" type="button"><span class="ico">🚗</span><span>Keep playing</span></button>
+      <button id="leaveNo" class="big go" type="button"><span class="ico">⚔️</span><span>Keep playing</span></button>
     </div>
   </div>
 </div>
@@ -144,11 +131,12 @@
 <script src="audio/manifest.js"></script>
 <script src="js/speech.js"></script>
 <script src="js/art.js"></script>
+<script src="js/rpg.js"></script>
 <script src="js/activities.js"></script>
 <script src="js/maths.js"></script>
 <script src="js/english.js"></script>
 <script src="js/chinese.js"></script>
-<script src="js/rally.js"></script>
+<script src="js/k2_reading.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

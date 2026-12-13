@@ -14,7 +14,7 @@ var Speech = (function () {
   var FILES = (typeof K1_AUDIO !== "undefined" && K1_AUDIO.files) || {};
   var has = "speechSynthesis" in window, voices = { en: null, zh: null }, token = 0, keep = null, timer = null, el = null, unlocked = false;
   var LINE_MS = (function () { var m = /[?&]linems=(\d+)/.exec(Q); return m ? +m[1] : 15; })(); // test: how long each line "takes"
-  var SND_SAY = { sss: "sss", a: "ah", t: "tuh", i: "ih", p: "puh", n: "nnn" };
+  var SND_SAY = { sss: "sss", a: "ah", t: "tuh", i: "ih", p: "puh", n: "nnn", c: "kuh", d: "duh", g: "guh", b: "buh", r: "ruh", e: "eh", u: "uh", h: "huh", o: "aw" }; // device-voice spellings for sounds with no clip yet
   var said = []; // test hook: every line asked for, with the clip it used
   var speaking = false; // true while a say() chain is in flight
   var stats = { clipsEnded: 0, tts: 0, fallbacks: 0 };
