@@ -6,7 +6,8 @@
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var A = K1.ACTS, gateOpen = false, play = null, unlocked = false;
-  var SCREENS = ["who", "newplayer", "home", "subjects", "subject", "topic", "play", "hero", "bookdone", "gate", "parent"];
+  var SCREENS = ["who", "newplayer", "home", "subjects", "subject", "topic", "play", "hero", "coop", "bookdone", "gate", "parent"];
+  var pendingPartnerCode = null; // a #hero=CQ1-... deep link, shown as an "Add Partner Hero?" card once the Hero screen is up
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   /* Spam-proof taps: per-element debounce (~400ms), one fire for touch+click (iPad), optional screen busy lock.
      kind "nav" uses the shared screenBusy; answers/lesson pass their own guards. */
@@ -768,7 +769,7 @@
     return '<div class="ff-loot ff-win r-' + it.rarity + '" id="lootCard" data-rarity="' + it.rarity + '" data-slot="' + it.slot + '" data-item="' + it.id + '">' +
       '<div class="fl-chest"><span class="fl-rays"></span>' + RPG.itemIcon(it, "lg") + '</div>' +
       '<div class="fl-info">' + RPG.rarityBadge(it.rarity) + '<div class="fl-name">' + esc(RPG.itemName(it)) + ' <span lang="zh-CN">' + esc(RPG.itemZh(it)) + '</span></div>' +
-      '<div class="fl-slot">' + RPG.SLOT[it.slot].name + ' · ' + RPG.SLOT[it.slot].zh + '</div><div class="fl-stats">' + esc(RPG.statLine(it)) + '</div>' +
+      '<div class="fl-slot">' + RPG.slotName(it.cls, it.slot) + ' · ' + RPG.slotZh(it.cls, it.slot) + '</div><div class="fl-stats">' + esc(RPG.statLine(it)) + '</div>' +
       '<div class="fl-cmp">' + RPG.diffHtml(c) + '</div></div></div>';
   }
   function startSticker(id) {
@@ -851,7 +852,7 @@
       var it = RPG.equipped(h, sl);
       return '<button type="button" class="hg-slot' + (it && it.id === heroSel ? " sel" : "") + '" data-slot="' + sl + '"' + (it ? ' data-item="' + it.id + '"' : '') + '>' +
         (it ? RPG.itemIcon(it, "md") : '<span class="ff-item empty md"><span>' + RPG.SLOT[sl].ico + '</span></span>') +
-        '<span class="hg-slotname">' + RPG.SLOT[sl].name + '</span></button>';
+        '<span class="hg-slotname">' + RPG.slotName(h.cls, sl) + '</span></button>';
     }).join("");
     var eqIds = RPG.SLOTS.map(function (sl) { return h.eq[sl]; });
     var order = { legendary: 0, epic: 1, rare: 2 };
@@ -873,7 +874,8 @@
       '<div class="hg-stat sm"><span>BLOCK</span><b>' + s.block + '%</b></div><div class="hg-stat sm"><span>LUCK</span><b>' + s.luck + '%</b></div>';
     $("heroWrap").innerHTML = '<div class="ff-win hg-left" data-tier="' + tr + '" data-gender="' + h.gender + '" data-level="' + h.level + '">' +
         '<div class="hg-portrait tier-' + tr + (flash ? " flash" : "") + '">' + RPG.heroImg(h) + '<span class="ff-rar r-' + tr + ' hg-tier">' + RPG.RARITY[tr].name + ' look</span></div>' +
-        '<div class="hg-gender" role="group" aria-label="Warrior">' + ["male", "female"].map(function (g) { return '<button type="button" class="hg-g' + (h.gender === g ? " on" : "") + '" data-gender="' + g + '">' + (g === "male" ? "♂ Male" : "♀ Female") + '</button>'; }).join("") + '</div>' +
+        '<div class="hg-gender" role="group" aria-label="Hero">' + ["male", "female"].map(function (g) { return '<button type="button" class="hg-g' + (h.gender === g ? " on" : "") + '" data-gender="' + g + '">' + (g === "male" ? "♂ Male" : "♀ Female") + '</button>'; }).join("") + '</div>' +
+        '<div class="hg-actions"><button type="button" class="hg-act" id="hgClassBtn">✨ Change Class</button><button type="button" class="hg-act" id="hgPartnerBtn">🤝 Partner Hero' + (RPG.partner() ? ' <span class="hg-act-on">●</span>' : '') + '</button></div>' +
         '<div class="hg-cls"><span class="hg-badge">⚔️ ' + RPG.CLASSES[h.cls].name + ' <span lang="zh-CN">' + RPG.CLASSES[h.cls].zh + '</span></span><b class="hg-lv">Lv ' + h.level + '</b></div>' +
         RPG.bar(h.xp, need, "xp") + '<div class="hg-xp">XP ' + h.xp + ' / ' + need + '</div>' +
         '<div class="hg-stats" id="heroStats">' + st + '</div></div>' +
@@ -883,6 +885,8 @@
     [].forEach.call(box.querySelectorAll(".hg-g"), function (b) { tap(b, function () { RPG.setGender(null, b.getAttribute("data-gender")); drawHero(true); }); });
     [].forEach.call(box.querySelectorAll(".hg-bagitem, .hg-slot[data-item]"), function (b) { tap(b, function () { heroSel = b.getAttribute("data-item"); drawHero(); }); });
     var eb = $("equipBtn"); if (eb) tap(eb, function () { var r = RPG.equip(null, heroSel); drawHero(r && r.tierAfter !== r.tierBefore); });
+    var cb = $("hgClassBtn"); if (cb) tap(cb, function () { Coop.openClass(); });
+    var pb = $("hgPartnerBtn"); if (pb) tap(pb, function () { Coop.openPartner(); });
     show("hero", ["Home", "Hero & Gear"], "#home"); setHear(K1.UI.stickerBook);
   }
 
@@ -1037,22 +1041,27 @@
   }
 
   /* ---------- router ---------- */
-  var NEED_PLAYER = /^#(home|subjects|s\/|t\/|play\/|stickers|hero|bookdone|voice)/;
+  var NEED_PLAYER = /^#(home|subjects|s\/|t\/|play\/|stickers|hero|bookdone|voice|coop|spar)/;
   function route() {
     var h = location.hash || "#who", m;
     $("leave").hidden = true;
+    // a #hero=CQ1-... deep link (e.g. the other iPad's Camera app): remember the code, strip the hash, open "Add Partner Hero?"
+    if (/^#hero=/.test(h)) { pendingPartnerCode = decodeURIComponent(h.slice(6)); try { history.replaceState(null, "", location.pathname + location.search + "#hero"); } catch (e) {} h = "#hero"; }
     if (h !== "#play" && !/^#play\//.test(h)) { if (play && play.phase !== "sticker" && play.phase !== "end") { clearKind(); play = null; } VoiceQuest.end(); }
+    if (h !== "#coop" && h !== "#spar") Coop.end();
     if (h !== "#parent") gateOpen = false;
     if (!/^#(s|t|play)\//.test(h)) setRealm("");
     if (NEED_PLAYER.test(h) && !K1Store.current()) { location.hash = "#who"; return; }
     if (h === "#who") { Speech.stop(); drawWho(); }
     else if (h === "#newplayer") drawNew();
-    else if (h === "#home") { show("home", [], null); drawChip(); drawTitle(); setHear(K1.UI.home); }
+    else if (h === "#home") { show("home", [], null); drawChip(); drawTitle(); setHear(K1.UI.home); $("coopBtn").hidden = !RPG.partner(); }
     else if (h === "#subjects") { drawSubjects(); show("subjects", ["Home", "Pick a quest"], "#home"); setHear(K1.UI.pickRoad); }
     else if ((m = /^#s\/(\w+)$/.exec(h))) drawSubject(m[1]);
     else if ((m = /^#t\/(\w+)\/(\w+)$/.exec(h))) drawTopic(m[1], m[2]);
     else if ((m = /^#play\/([\w-]+)$/.exec(h))) { if (!play || play.id !== m[1]) startPlay(m[1]); }
-    else if (h === "#hero") { heroSel = null; drawHero(); }
+    else if (h === "#hero") { heroSel = null; drawHero(); if (pendingPartnerCode) { var pc = pendingPartnerCode; pendingPartnerCode = null; Coop.openPartner(pc); } }
+    else if (h === "#coop") { if (RPG.partner()) Coop.startBoss(); else location.hash = "#hero"; }
+    else if (h === "#spar") { if (RPG.partner()) Coop.startSpar(); else location.hash = "#hero"; }
     else if (h === "#voice") drawVoiceHub();
     else if (h === "#stickers" || /^#rally/.test(h)) location.hash = "#hero"; // old bookmarks: the Treasure Chest and the old rally now open Hero & Gear
     else if (h === "#gate") { show("gate", ["Grown-ups"], K1Store.current() ? "#home" : "#who"); setHear(null); }
@@ -1063,6 +1072,9 @@
   window.addEventListener("hashchange", route);
   // coming back from the picture book (browser Back): ask whether the story was finished
   window.addEventListener("pageshow", function () { if (bookReturn()) { if (location.hash !== "#bookdone") location.hash = "#bookdone"; else route(); } });
+  // two-player play (js/coop.js): the Partner Hero panel, Change Class, Co-op Boss Quest and Friendly Battle
+  Coop.init({ show: show, tap: tap, esc: esc, setHear: setHear, drawHero: drawHero });
+  tap($("coopBtn"), function () { Speech.say([["Co-op boss quest!", "en"]], null, { force: true }); location.hash = "#coop"; }, { nav: true });
   if (Speech.test) document.body.classList.add("k1-test");
   K1Store.migrate();
   if (bookReturn()) location.hash = "#bookdone";
@@ -1075,5 +1087,5 @@
   }
   if (seedM) RPG.seed(+seedM[1]); // tests: the same seed rolls the same hits and loot
   VoiceQuest.refresh(); // no network at all unless a grown-up typed a family code
-  window.__k1 = { rpg: RPG, PAUSE: PAUSE, get play() { return play; }, said: Speech.said, stats: Speech.stats, store: K1Store, screenBusy: isScreenBusy, TAP_MS: TAP_MS, vq: VoiceQuest, get pad() { return play && play.pad; } };
+  window.__k1 = { rpg: RPG, coop: Coop, PAUSE: PAUSE, get play() { return play; }, said: Speech.said, stats: Speech.stats, store: K1Store, screenBusy: isScreenBusy, TAP_MS: TAP_MS, vq: VoiceQuest, get pad() { return play && play.pad; } };
 })();
