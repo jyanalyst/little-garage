@@ -206,6 +206,23 @@ body[data-realm="jade"] .ff-arena { background-image: url(../img/ff/bg-jade.webp
 @keyframes shieldGlow { 0%, 100% { filter: drop-shadow(0 0 3px #22d3ee); } 50% { filter: drop-shadow(0 0 14px #22d3ee); } }
 @keyframes bossPoof { 0% { transform: none; opacity: 1; } 40% { transform: scale(1.12) rotate(6deg); filter: brightness(2.4); } 100% { transform: scale(.2) rotate(30deg); opacity: 0; } }
 
+/* legendary weapon flourish on the solo hero attack: a bigger golden slash, a brighter burst, a short gold glow on the hero and a
+   slightly stronger lunge. Set by RPG.heroAttack when the equipped weapon is legendary; rare / epic keep the plain blue slash above. */
+.ff-arena.cq-legendary .ffa-slash { height: 14px; background: linear-gradient(90deg, transparent, #fff, #fde047, #f59e0b, #fff, transparent); box-shadow: 0 0 24px #fde047, 0 0 8px #fff; }
+.ff-arena.cq-legendary .ffa-impact { width: 140px; height: 140px; background: radial-gradient(circle, rgba(255,255,255,.98) 0 18%, rgba(253,224,71,.9) 42%, rgba(245,158,11,0) 72%); }
+.ff-arena.cq-legendary.st-hero-attack .ffa-hero { animation: lungeRBig .55s ease-out; }
+.ff-arena.cq-legendary.st-hero-attack .ffa-heroimg { animation: heroLegGlow .6s ease-out; }
+@keyframes lungeRBig { 0% { transform: none; } 35% { transform: translateX(150px) scale(1.08); } 60% { transform: translateX(126px); } 100% { transform: none; } }
+@keyframes heroLegGlow { 0%, 100% { filter: drop-shadow(0 5px 5px rgba(0,0,0,.55)); } 40% { filter: drop-shadow(0 0 16px #fde047) drop-shadow(0 0 26px #f59e0b) brightness(1.15); } }
+
+/* calm mode: reduce the movement but still show a static slash / burst so the hit is visible */
+@media (prefers-reduced-motion: reduce) {
+  .ff-arena.st-hero-attack .ffa-hero, .ff-arena.cq-legendary.st-hero-attack .ffa-hero, .ff-arena.cq-legendary.st-hero-attack .ffa-heroimg,
+  .ff-arena.st-hero-attack .ffa-bossimg, .ff-arena.st-boss-attack .ffa-boss, .ff-arena.st-boss-attack .ffa-heroimg { animation: none !important; }
+  .ffa-slash.go { animation: none; opacity: 1; transform: rotate(-35deg) scaleX(1); }
+  .ffa-impact.go { animation: none; opacity: .9; transform: scale(1); }
+}
+
 /* ---------- gear items and rarity ---------- */
 .ff-item { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 74px; height: 74px; border-radius: 10px; overflow: hidden; flex: 0 0 auto;
   background: radial-gradient(circle at 50% 40%, #233a7a, #0a1338); border: 3px solid var(--rare); box-shadow: 0 2px 6px rgba(0,0,0,.45); }

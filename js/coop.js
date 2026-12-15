@@ -217,13 +217,13 @@ var Coop = (function () {
   /* ---------- rendering ---------- */
   function fighterHtml(h, who, side, hp, hpmax, active, guard) {
     return '<div class="cq-fighter cq-f-' + side + (active ? " active" : "") + (guard ? " guard" : "") + '" data-side="' + side + '">' +
-      '<div class="cq-fig tier-' + RPG.tier(h) + '">' + RPG.heroImg(h, "cq-figimg") + '<span class="cq-pop cq-pop-' + side + '" aria-hidden="true"></span></div>' +
+      '<div class="cq-fig tier-' + RPG.tier(h) + '">' + RPG.heroImg(h, "cq-figimg") + '<span class="cq-slash" aria-hidden="true"></span><span class="cq-impact" aria-hidden="true"></span><span class="cq-pop cq-pop-' + side + '" aria-hidden="true"></span></div>' +
       '<div class="cq-name">' + esc(who) + ' <small>Lv ' + h.level + '</small></div>' +
       '<div class="cq-hpline">' + RPG.bar(hp, hpmax, "hp cq-hp-" + side) + '<span class="cq-hpnum">HP <b class="cq-hp-' + side + '-n">' + hp + '</b>/' + hpmax + '</span></div></div>';
   }
   function bossHtml() {
     return '<div class="cq-fighter cq-f-boss' + (C.last === "boss" ? " active" : "") + '">' +
-      '<div class="cq-fig cq-bossfig">' + RPG.bossImg(C.boss.id, "cq-bossimg") + '<span class="cq-pop cq-pop-boss" aria-hidden="true"></span></div>' +
+      '<div class="cq-fig cq-bossfig">' + RPG.bossImg(C.boss.id, "cq-bossimg") + '<span class="cq-slash" aria-hidden="true"></span><span class="cq-impact" aria-hidden="true"></span><span class="cq-pop cq-pop-boss" aria-hidden="true"></span></div>' +
       '<div class="cq-name">' + esc(C.boss.name) + ' <span lang="zh-CN">' + esc(C.boss.zh) + '</span></div>' +
       '<div class="cq-hpline">' + RPG.bar(C.bhp, C.bmax, "hp boss-hp cq-bhp") + '<span class="cq-hpnum">HP <b class="cq-bhp-n">' + C.bhp + '</b>/' + C.bmax + '</span></div></div>';
   }
@@ -268,6 +268,7 @@ var Coop = (function () {
     w.innerHTML = arenaHtml() + bannerHtml() + questionHtml() + toolsHtml();
     [].forEach.call(w.querySelectorAll(".cq-opt"), function (b) { on(b, function () { answer(b.getAttribute("data-opt"), b); }); });
     if (C.mode === "spar") { var lm = $("cqLevelMatch"); if (lm) lm.addEventListener("change", function () { C.levelMatch = lm.checked; applySparStats(); C.turn = 0; C.miss = 0; C.reveal = false; C.over = false; nextTurn(true); }); }
+    if (testMode() && C.showAtkFrame) { applyAtkFrame(); C.showAtkFrame = false; } // keep one static slash/impact frame for screenshots after the re-render
   }
   function currentAnswer() { var side = activeSide(); return side === "h1" ? C.cur.it.answer : C.cur.a; }
   function currentHint() { var side = activeSide(); return side === "h1" ? C.cur.it.hint : [[C.cur.hint, "en"]]; }
@@ -292,6 +293,41 @@ var Coop = (function () {
   function popFx(sel, text, cls) { var el = $("coopWrap") && $("coopWrap").querySelector(sel); if (!el) return; el.textContent = text; el.className = "cq-pop " + sel.replace(".", "").split(" ")[0] + (cls ? " " + cls : ""); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }
   function setBar(cls, v, max) { var w = $("coopWrap"); if (!w) return; var i = w.querySelector("." + cls + " i"); if (i) i.style.width = (max > 0 ? Math.max(0, Math.min(100, Math.round(v / max * 100))) : 0) + "%"; var n = w.querySelector("." + cls + "-n"); if (n) n.textContent = v; }
 
+  /* ---------- fight animation (lunge, slash, impact) + the legendary weapon flourish ----------
+     In test mode advance() -> nextTurn() -> render() wipes #coopWrap at once, so the arena classes are gone before a test can see
+     them. We therefore also stamp the last attack on persistent elements (document.body and #coop) with data-cq-attack ("h1>boss"),
+     data-cq-kind ("hit"/"boss-hit"/"miss") and data-cq-legendary ("1"/"0") - those survive the re-render and are what tests check. */
+  function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function fighterEl(sideSel) { var w = $("coopWrap"); return w ? w.querySelector(".cq-f-" + sideSel) : null; }
+  function legendaryWeapon(h) { var w = h && RPG.equipped(h, "weapon"); return !!(w && w.rarity === "legendary"); }
+  function stamp(attack, kind, leg) {
+    [document.body, $("coop")].forEach(function (el) {
+      if (!el) return;
+      el.setAttribute("data-cq-attack", attack); el.setAttribute("data-cq-kind", kind); el.setAttribute("data-cq-legendary", leg ? "1" : "0");
+    });
+  }
+  function animateAttack(from, to, leg) { // from/to are "h1" | "h2" | "boss"; leg = legendary flourish
+    var a = $("cqArena");
+    if (a) { a.classList.toggle("cq-legendary", !!leg); a.classList.toggle("legendary", !!leg); a.setAttribute("data-cq-attack", from + ">" + to); }
+    var fa = fighterEl(from); if (fa) replay(fa, "cq-lunge");
+    var fd = fighterEl(to);
+    if (fd) {
+      replay(fd, "cq-hit");
+      var fig = fd.querySelector(".cq-fig");
+      if (fig) { if (from !== "boss") replay(fig.querySelector(".cq-slash"), "go"); replay(fig.querySelector(".cq-impact"), "go"); } // a slash belongs to a hero's strike; a boss hit is just the impact + a shake
+    }
+  }
+  function attackFx(from, to, kind, leg) { C.lastAtk = { from: from, to: to, kind: kind, leg: !!leg }; stamp(from + ">" + to, kind, leg); animateAttack(from, to, leg); if (testMode()) C.showAtkFrame = true; }
+  function missFx(side) { C.lastAtk = { from: side, to: "none", kind: "miss", leg: false }; stamp(side + ">none", "miss", false); } // a calm miss: no attack on the other hero
+  function applyAtkFrame() { // test mode only: put a static slash/impact frame on the freshly rendered arena so screenshots still show the hit
+    var la = C && C.lastAtk; if (!la || la.kind === "miss") return;
+    var a = $("cqArena"); if (a) { a.classList.toggle("cq-legendary", la.leg); a.classList.toggle("legendary", la.leg); a.setAttribute("data-cq-attack", la.from + ">" + la.to); }
+    var fd = fighterEl(la.to); if (!fd) return;
+    var fig = fd.querySelector(".cq-fig"); if (!fig) return;
+    var sl = fig.querySelector(".cq-slash"), im = fig.querySelector(".cq-impact");
+    if (sl && la.from !== "boss") sl.classList.add("go"); if (im) im.classList.add("go");
+  }
+
   function advance() { C.turn++; var fn = function () { if (!C.over) nextTurn(); }; if (testMode()) fn(); else setTimeout(fn, 750); }
 
   function answer(opt, btn) {
@@ -302,7 +338,7 @@ var Coop = (function () {
     // wrong answer
     C.miss++;
     if (btn) { btn.classList.add("dim"); btn.disabled = true; }
-    if (C.mode === "boss") bossWrong(side);
+    if (C.mode === "boss") bossWrong(side); else missFx(side); // Friendly Battle: a wrong answer is a calm miss, no attack on the other hero
     say(currentHint());
     if (C.miss >= 2) markReveal();
   }
@@ -313,6 +349,7 @@ var Coop = (function () {
       // answers always empty it. Should a very long battle run past the plan, extra hits are generated so it always falls.
       var hit = C.plan[C.turn] || planHit(side === "h1" ? C.s1 : C.s2);
       C.last = "boss";
+      attackFx(side, "boss", "hit", legendaryWeapon(side === "h1" ? C.h1 : C.h2)); // the active hero lunges, a slash crosses, the boss takes the hit
       C.bhp = Math.max(0, C.bhp - hit.dmg);
       setBar("cq-bhp", C.bhp, C.bmax);
       popFx(".cq-pop-boss", hit.crit ? "⚡ CRIT -" + hit.dmg + "!" : "-" + hit.dmg + "!", hit.crit ? "crit" : "");
@@ -322,6 +359,7 @@ var Coop = (function () {
     } else {
       var att = side === "h1" ? C.s1 : C.s2, defSide = side === "h1" ? "h2" : "h1", def = side === "h1" ? C.s2 : C.s1;
       var r = RPG.sparHit(att, def, rng);
+      attackFx(side, defSide, "hit", legendaryWeapon(side === "h1" ? C.h1 : C.h2)); // the attacking hero lunges at the other hero, slash/impact on the defender
       if (defSide === "h2") C.hp2 = Math.max(0, C.hp2 - r.dmg); else C.hp1 = Math.max(0, C.hp1 - r.dmg);
       setBar("cq-hp-h2", C.hp2, C.hp2max); setBar("cq-hp-h1", C.hp1, C.hp1max);
       popFx(".cq-pop-" + defSide, r.blocked ? "BLOCK!" : (r.crit ? "⚡ CRIT -" + r.dmg + "!" : "-" + r.dmg), r.blocked ? "block" : r.crit ? "crit" : "");
@@ -332,6 +370,7 @@ var Coop = (function () {
   function bossWrong(side) {
     var s = side === "h1" ? C.s1 : C.s2, r = bossStrikeDmg(s, C.boss);
     C.last = side;
+    attackFx("boss", side, "boss-hit", false); // the boss lunges at the hero who missed; that hero shows a small hit reaction (never legendary)
     if (side === "h1") C.hp1 = shield(C.hp1, r.dmg); else C.hp2 = shield(C.hp2, r.dmg); // Crystal Shield: never below 1
     setBar("cq-hp-" + side, side === "h1" ? C.hp1 : C.hp2, side === "h1" ? C.hp1max : C.hp2max);
     popFx(".cq-pop-" + side, r.blocked ? "BLOCK!" : "-" + r.dmg + " 🛡️", r.blocked ? "block" : "shieldhold");

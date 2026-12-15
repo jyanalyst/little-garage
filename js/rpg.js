@@ -423,6 +423,8 @@ var RPG = (function () {
   function pop(el, text, cls) { if (!el) return; el.textContent = text; el.className = el.className.replace(/\s*(crit|block|heal|shieldhold)\b/g, "") + (cls ? " " + cls : ""); replay(el, "go"); }
   function heroAttack(o) { // o = {dmg, crit, bhp, bmax, xp}
     var a = setState("hero-attack"); if (!a) return;
+    var w = equipped(get(null), "weapon"), leg = !!(w && w.rarity === "legendary"); // a legendary weapon makes the hero attack clearly more dramatic
+    a.classList.toggle("cq-legendary", leg); a.classList.toggle("legendary", leg);
     a.setAttribute("data-bhp", o.bhp); a.setAttribute("data-last-dmg", o.dmg); a.setAttribute("data-crit", o.crit ? "1" : "0");
     setBar(a, ".boss-hp", o.bhp, o.bmax); var n = a.querySelector(".bhp"); if (n) n.textContent = o.bhp;
     pop(a.querySelector(".boss-pop"), o.crit ? "⚡ CRIT -" + o.dmg + "!" : "-" + o.dmg + "!", o.crit ? "crit" : "");
