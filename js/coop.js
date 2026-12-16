@@ -1,15 +1,23 @@
 /* Crystal Quest 水晶勇者: two-player play on one iPad - Co-op Boss Quest and Friendly Battle - plus the Partner Hero panel and
-   the Change Class flow. No network, no names (the second player is only ever "Partner Hero"), no timers, no game over.
+   the Change Class flow. No network, no names (the second player is only ever "Partner Hero"), no timers, no harsh game over.
    - Partner Hero: Hero 1 pastes / types a CQ1 code (or opens #hero=CQ1-...), sees a confirm card, and adds it. The partner is a
      snapshot in localStorage "ff.partner.v1" (RPG.setPartner) and is NEVER written into Hero 1's own save.
    - Co-op Boss Quest: Hero 1 + Partner Hero on the left, a topic boss on the right, alternating turns (H1, P, H1, P, ...).
      Hero 1 answers a real K1/K2 question; the Partner answers a P3 question (js/p3_coop.js). 8 planned hits = the boss's HP, so
-     8 right answers always win; after 8 turns the turns keep alternating until it falls. A wrong answer is a boss strike on the
-     active hero, but the Crystal Shield keeps BOTH heroes at 1 HP or more; a calm hint first, then the answer is revealed.
-     Only Hero 1's right answers give XP (+15 each) plus +60 for the boss and one drop; the partner is untouched.
+     8 right answers always win; after 8 turns the turns keep alternating until it falls. Every WRONG answer is a boss strike on
+     the active hero and ALWAYS costs at least 1 HP - a Crystal Shield BLOCK only SOFTENS the hit, it no longer stops it, and
+     there is no 1 HP floor in co-op (coopHit), so a hero's HP can reach 0. A hero at 0 HP sits out calmly ("Resting 💤" / 休息):
+     they take no more turns and the partner takes EVERY remaining turn and can still finish the boss (the planned-hit boss HP
+     always leaves the fight winnable by one hero, so it never gets stuck). If BOTH heroes reach 0 the fight ends calmly ("The
+     heroes need a rest. Try again?") with nothing saved - no victory, no drop, and no XP removed for the misses. A victory still
+     gives Hero 1 XP (+15 each right answer, +60 for the boss) and one drop plus the K2 star; the partner is untouched. A calm
+     hint comes first, then the answer is revealed on the 2nd miss; K2 keeps the reduced boss damage (x0.55 / x0.3).
    - Friendly Battle (spar): Hero 1 vs the Partner Hero, level-matched by default. A right answer strikes the other hero
-     (dmg = max(1, ATK - floor(DEF/2)); BLOCK can stop it, CRIT doubles it); a wrong answer is a calm miss with no damage.
-     First to 0 HP just gets "Good fight!" - no XP, no gear, nothing saved. The pure maths live in RPG.sparStats / RPG.sparHit. */
+     (dmg = max(1, ATK - floor(DEF/2)); BLOCK can stop it, CRIT doubles it); a WRONG answer now costs the answering hero their
+     OWN HP (at least 1) and can reach 0. The first hero to 0 HP (by a strike or by their own wrong answer) just gets
+     "Good fight!" - no XP, no gear, nothing saved. The pure maths live in RPG.sparStats / RPG.sparHit.
+   - Solo boss fights (js/app.js / js/rpg.js) are unchanged: solo keeps the Crystal Shield 1 HP floor (RPG.bossHit is shared,
+     but the solo call site still applies Math.max(1, ...), so solo heroes never drop below 1 HP). */
 var Coop = (function () {
   "use strict";
   var api = null, C = null;
@@ -175,12 +183,17 @@ var Coop = (function () {
     var crit = rng() * 100 < s.crit, base = s.atk + Math.floor(rng() * Math.max(2, Math.round(s.atk * 0.25)));
     return { dmg: crit ? Math.round(base * 2) : base, crit: crit };
   }
-  function bossStrikeDmg(s, boss) {
-    if (rng() * 100 < s.block) return { dmg: 0, blocked: true };
-    var raw = (boss.atk || 8) + Math.floor(rng() * 4);
-    return { dmg: Math.max(1, raw - Math.floor(s.def / 2)), blocked: false };
+  function bossStrikeDmg(s, boss, r) {
+    r = r || rng;
+    var blocked = r() * 100 < s.block;                 // the block roll stays first, so a seeded rng keeps its order
+    var raw = (boss.atk || 8) + Math.floor(r() * 4);
+    var hit = Math.max(1, raw - Math.floor(s.def / 2));
+    if (blocked) hit = Math.max(1, Math.round(hit * 0.5)); // a Crystal Shield block now only SOFTENS the hit (half), it never stops it - still at least 1 HP
+    return { dmg: hit, blocked: blocked };
   }
-  function shield(hp, dmg) { return Math.max(1, hp - dmg); } // Crystal Shield: in a Co-op Boss Quest neither hero ever drops below 1 HP
+  // Co-op damage: a wrong answer always costs at least 1 HP and there is NO 1 HP floor, so a hero's HP can reach 0.
+  // (Solo keeps its own Math.max(1, ...) floor in js/app.js - this helper is co-op only and is not used by solo.)
+  function coopHit(hp, dmg) { return Math.max(0, hp - Math.max(1, dmg)); }
 
   /* ---------- Co-op Boss Quest ---------- */
   function startBoss() {
@@ -189,14 +202,24 @@ var Coop = (function () {
     var h1 = RPG.get(null), bid = RPG.BOSS_IDS[Math.floor(rng() * RPG.BOSS_IDS.length)], b = RPG.BOSSES[bid];
     var s1 = RPG.stats(h1), s2 = RPG.stats(p);
     C = { mode: "boss", track: trackOf(), h1: h1, h2: p, s1: s1, s2: s2, boss: { id: bid, name: b.name, zh: b.zh, atk: b.atk },
-      turn: 0, used: {}, plan: [], rightH1: 0, miss: 0, reveal: false, over: false,
+      turn: 0, used: {}, plan: [], rightH1: 0, miss: 0, reveal: false, over: false, result: "",
       hp1: s1.hp, hp1max: s1.hp, hp2: s2.hp, hp2max: s2.hp, last: "" };
     for (var i = 0; i < 8; i++) C.plan.push(planHit(i % 2 === 0 ? s1 : s2));
     C.bmax = C.plan.reduce(function (a, h) { return a + h.dmg; }, 0); C.bhp = C.bmax;
     api.show("coop", ["Home", "Co-op Boss Quest"], "#hero");
     nextTurn(true);
   }
-  function activeSide() { return C.turn % 2 === 0 ? "h1" : "h2"; }
+  function heroHp(side) { return side === "h1" ? C.hp1 : C.hp2; }
+  function otherSide(side) { return side === "h1" ? "h2" : "h1"; }
+  function resting(side) { return C && C.mode === "boss" && heroHp(side) <= 0; } // a hero at 0 HP sits out the rest of a Co-op Boss Quest
+  // Turn order (H1, P, H1, P, ...). If the natural hero for this turn is resting at 0 HP, the partner takes the turn instead -
+  // the plan index stays = C.turn, so the planned-hit boss HP still empties and one hero alone can always finish the fight.
+  function activeSide() {
+    var nat = C.turn % 2 === 0 ? "h1" : "h2";
+    if (!C || C.mode !== "boss") return nat;
+    var oth = otherSide(nat);
+    return resting(nat) && !resting(oth) ? oth : nat;
+  }
 
   /* ---------- Friendly Battle (spar) ---------- */
   function startSpar() {
@@ -204,7 +227,7 @@ var Coop = (function () {
     seed(seedFromUrl());
     var h1 = RPG.get(null);
     var match = C && C.mode === "spar" ? C.levelMatch : true; // keep the toggle across redraws
-    C = { mode: "spar", track: trackOf(), h1: h1, h2: p, levelMatch: match !== false, turn: 0, used: {}, miss: 0, reveal: false, over: false, last: "" };
+    C = { mode: "spar", track: trackOf(), h1: h1, h2: p, levelMatch: match !== false, turn: 0, used: {}, miss: 0, reveal: false, over: false, result: "", last: "" };
     applySparStats();
     api.show("coop", ["Home", "Friendly Battle"], "#hero");
     nextTurn(true);
@@ -219,9 +242,10 @@ var Coop = (function () {
   function seedFromUrl() { var m = /[?&]seed=(\d+)/.exec(location.search); return m ? +m[1] : null; }
 
   /* ---------- rendering ---------- */
-  function fighterHtml(h, who, side, hp, hpmax, active, guard) {
-    return '<div class="cq-fighter cq-f-' + side + (active ? " active" : "") + (guard ? " guard" : "") + '" data-side="' + side + '">' +
-      '<div class="cq-fig tier-' + RPG.tier(h) + '">' + RPG.heroImg(h, "cq-figimg") + '<span class="cq-slash" aria-hidden="true"></span><span class="cq-impact" aria-hidden="true"></span><span class="cq-pop cq-pop-' + side + '" aria-hidden="true"></span></div>' +
+  function fighterHtml(h, who, side, hp, hpmax, active, guard, rest) {
+    return '<div class="cq-fighter cq-f-' + side + (active ? " active" : "") + (guard ? " guard" : "") + (rest ? " resting" : "") + '" data-side="' + side + '">' +
+      '<div class="cq-fig tier-' + RPG.tier(h) + '">' + RPG.heroImg(h, "cq-figimg") + '<span class="cq-slash" aria-hidden="true"></span><span class="cq-impact" aria-hidden="true"></span><span class="cq-pop cq-pop-' + side + '" aria-hidden="true"></span>' +
+        (rest ? '<span class="cq-rest">Resting 💤 <span lang="zh-CN">休息</span></span>' : '') + '</div>' +
       '<div class="cq-name">' + esc(who) + ' <small>Lv ' + h.level + '</small></div>' +
       '<div class="cq-hpline">' + RPG.bar(hp, hpmax, "hp cq-hp-" + side) + '<span class="cq-hpnum">HP <b class="cq-hp-' + side + '-n">' + hp + '</b>/' + hpmax + '</span></div></div>';
   }
@@ -236,8 +260,8 @@ var Coop = (function () {
     if (C.mode === "boss") {
       return '<div class="cq-arena ff-arena cq-coop" id="cqArena" data-state="idle">' +
         '<div class="cq-leftcol">' +
-          fighterHtml(C.h1, "Hero 1", "h1", C.hp1, C.hp1max, side === "h1", C.hp1 <= 1) +
-          fighterHtml(C.h2, "Partner Hero", "h2", C.hp2, C.hp2max, side === "h2", C.hp2 <= 1) +
+          fighterHtml(C.h1, "Hero 1", "h1", C.hp1, C.hp1max, side === "h1", C.hp1 > 0 && C.hp1 <= 1, C.hp1 <= 0) +
+          fighterHtml(C.h2, "Partner Hero", "h2", C.hp2, C.hp2max, side === "h2", C.hp2 > 0 && C.hp2 <= 1, C.hp2 <= 0) +
         '</div><span class="cq-vs">VS</span>' + bossHtml() +
         '<div class="cq-wintag" aria-hidden="true"><span>🏆 VICTORY!</span></div></div>';
     }
@@ -344,7 +368,20 @@ var Coop = (function () {
     // wrong answer
     C.miss++;
     if (btn) { btn.classList.add("dim"); btn.disabled = true; }
-    if (C.mode === "boss") bossWrong(side); else missFx(side); // Friendly Battle: a wrong answer is a calm miss, no attack on the other hero
+    if (C.mode === "boss") {
+      var down = bossWrong(side); // the boss strikes the active hero for at least 1 HP (no 1 HP floor); true if that hero just reached 0
+      if (down) {
+        C.busy = true;
+        if (resting(otherSide(side))) { bossRest(); return; }  // both heroes are now resting -> a calm end, nothing saved
+        markResting(side);                                     // this hero sits out; the partner finishes the fight
+        say([["Time for a rest. Your partner fights on!", "en"]]);
+        advance();                                             // next turn: activeSide() skips the resting hero, so the partner gets it
+        return;
+      }
+    } else {
+      var downS = sparWrong(side); // Friendly Battle: a wrong answer costs the answering hero their OWN HP (at least 1), no strike on the other hero
+      if (downS) { C.busy = true; sparOver(); return; }
+    }
     say(currentHint());
     if (C.miss >= 2) markReveal();
   }
@@ -376,18 +413,37 @@ var Coop = (function () {
       advance();
     }
   }
-  function bossWrong(side) {
+  function bossWrong(side) { // returns true if this hero has just dropped to 0 HP (and so sits out the rest of the fight)
     var s = side === "h1" ? C.s1 : C.s2, r = bossStrikeDmg(s, C.boss);
     C.last = side;
     attackFx("boss", side, "boss-hit", false); // the boss lunges at the hero who missed; that hero shows a small hit reaction (never legendary)
-    if (side === "h1") C.hp1 = shield(C.hp1, r.dmg); else C.hp2 = shield(C.hp2, r.dmg); // Crystal Shield: never below 1
-    setBar("cq-hp-" + side, side === "h1" ? C.hp1 : C.hp2, side === "h1" ? C.hp1max : C.hp2max);
-    popFx(".cq-pop-" + side, r.blocked ? "BLOCK!" : "-" + r.dmg + " 🛡️", r.blocked ? "block" : "shieldhold");
-    var f = $("coopWrap").querySelector(".cq-f-" + side); if (f && (side === "h1" ? C.hp1 : C.hp2) <= 1) f.classList.add("guard");
+    if (side === "h1") C.hp1 = coopHit(C.hp1, r.dmg); else C.hp2 = coopHit(C.hp2, r.dmg); // no 1 HP floor in co-op: always costs >=1 HP, HP can reach 0
+    var hp = side === "h1" ? C.hp1 : C.hp2;
+    setBar("cq-hp-" + side, hp, side === "h1" ? C.hp1max : C.hp2max);
+    popFx(".cq-pop-" + side, (r.blocked ? "🛡️ -" : "-") + r.dmg, r.blocked ? "block" : "shieldhold"); // a Crystal Shield block only softens the hit now; it still costs HP
+    var w = $("coopWrap"), f = w && w.querySelector(".cq-f-" + side); if (f && hp > 0 && hp <= 1) f.classList.add("guard");
+    return hp <= 0;
+  }
+  function markResting(side) { // dim the fallen hero's card and show a calm "Resting 💤" tag right away (the next render redraws it too)
+    var w = $("coopWrap"), f = w && w.querySelector(".cq-f-" + side);
+    if (!f) return;
+    f.classList.add("resting"); f.classList.remove("active", "guard");
+    var fig = f.querySelector(".cq-fig");
+    if (fig && !fig.querySelector(".cq-rest")) { var t = document.createElement("span"); t.className = "cq-rest"; t.innerHTML = 'Resting 💤 <span lang="zh-CN">休息</span>'; fig.appendChild(t); }
+  }
+  function sparWrong(side) { // Friendly Battle: a wrong answer costs the answering hero a little of their OWN HP (at least 1); HP can reach 0
+    var mx = side === "h1" ? C.hp1max : C.hp2max, dmg = Math.max(1, Math.round(mx * 0.12));
+    if (side === "h1") C.hp1 = Math.max(0, C.hp1 - dmg); else C.hp2 = Math.max(0, C.hp2 - dmg);
+    var hp = side === "h1" ? C.hp1 : C.hp2;
+    C.last = side;
+    missFx(side); // still a calm miss on the arena marks: nothing lands on the other hero
+    setBar("cq-hp-" + side, hp, mx);
+    popFx(".cq-pop-" + side, "-" + dmg, "shieldhold");
+    return hp <= 0;
   }
 
   function bossVictory() {
-    C.over = true;
+    C.over = true; C.result = "victory";
     var a = $("cqArena"); if (a) a.setAttribute("data-state", "victory");
     var gain = C.rightH1 * RPG.XP_RIGHT + RPG.XP_BOSS, g = RPG.gainXp(null, gain);
     if (C.track === "k2" && typeof K1Store !== "undefined") try { K1Store.addReward(1, 10); } catch (e) {} // a calm star for the K2 co-op win
@@ -408,7 +464,7 @@ var Coop = (function () {
     say([["Victory! The boss dropped new gear for Hero 1.", "en"]]);
   }
   function sparOver() {
-    C.over = true;
+    C.over = true; C.result = "goodfight";
     var a = $("cqArena"); if (a) a.setAttribute("data-state", "goodfight");
     var w1 = C.hp1 > 0, both = w1 && C.hp2 > 0;
     var w = $("coopWrap");
@@ -424,13 +480,35 @@ var Coop = (function () {
     on($("coopDone"), function () { leave(); });
     say([["Good fight!", "en"]]);
   }
+  function bossRest() { // BOTH heroes reached 0 HP: a calm end, nothing saved (no victory, no drop, no XP removed), just Try again / Home
+    C.over = true; C.result = "rest";
+    var a = $("cqArena"); if (a) a.setAttribute("data-state", "rest");
+    var w = $("coopWrap");
+    w.innerHTML = '<div class="cq-goodfight cq-restend" id="coopRest"><div class="cq-gf-row">' +
+      '<span class="cq-gf-fig cq-rest-fig tier-' + RPG.tier(C.h1) + '">' + RPG.heroImg(C.h1, "cq-gf-img") + '<small>Hero 1 💤</small></span>' +
+      '<span class="cq-gf-vs">💤</span>' +
+      '<span class="cq-gf-fig cq-rest-fig tier-' + RPG.tier(C.h2) + '">' + RPG.heroImg(C.h2, "cq-gf-img") + '<small>Partner Hero 💤</small></span></div>' +
+      '<p class="cq-gf-title">The heroes need a rest. <span lang="zh-CN">勇者们需要休息。</span></p>' +
+      '<p class="cq-note">Nothing was lost - your hero, gear and XP are all safe. Try again?</p>' +
+      '<div class="cq-actions two"><button type="button" class="big go" id="coopRetry"><span class="ico">🔁</span><span>Try again <span lang="zh-CN">再试一次</span></span></button>' +
+      '<button type="button" class="big plain" id="coopHome"><span class="ico">🏠</span><span>Home <span lang="zh-CN">主页</span></span></button></div></div>';
+    on($("coopRetry"), function () { startBoss(); });
+    on($("coopHome"), function () { C = null; location.hash = "#home"; });
+    say([["The heroes need a rest. Try again?", "en"]]);
+  }
   function leave() { C = null; location.hash = "#hero"; }
   function end() { C = null; }
 
   return {
     init: init, openPartner: openPartner, openClass: openClass, refreshHome: refreshHome,
-    startBoss: startBoss, startSpar: startSpar, end: end, shield: shield,
-    state: function () { return C; }, active: activeSide, answer: function () { return C ? currentAnswer() : null; }
+    startBoss: startBoss, startSpar: startSpar, end: end,
+    coopHit: coopHit, bossStrikeDmg: bossStrikeDmg, resting: resting,
+    state: function () { return C; }, active: activeSide, answer: function () { return C ? currentAnswer() : null; },
+    // test hooks (no effect on normal play): submit an answer for the active hero, or set a hero's HP to drive the sit-out / 0 HP paths
+    _answer: function (opt) { answer(opt, null); },
+    _right: function () { if (C) answer(currentAnswer(), null); },
+    _wrong: function () { if (!C) return; var side = activeSide(), ans = currentAnswer(), opts = side === "h1" ? C.cur.it.options : C.cur.opts; for (var i = 0; i < opts.length; i++) if (opts[i] !== ans) { answer(opts[i], null); return; } },
+    _setHp: function (hp1, hp2) { if (!C) return; if (hp1 != null) C.hp1 = hp1; if (hp2 != null) C.hp2 = hp2; }
   };
 })();
 if (typeof module === "object" && module.exports) module.exports = Coop;

@@ -30,6 +30,13 @@ body[data-realm="jade"] .cq-arena { background-image: url(../img/ff/bg-jade.webp
 .cq-hpnum { font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #0d1d4d; white-space: nowrap; }
 .cq-fighter.guard .cq-fig::before { content: "🛡️"; position: absolute; font-size: 34px; left: 50%; top: 40%; transform: translate(-50%,-50%); filter: drop-shadow(0 0 6px #7dd3fc); animation: cqshield .6s ease-out; }
 @keyframes cqshield { from { opacity: 0; transform: translate(-50%,-30%) scale(.6); } 40% { opacity: 1; } to { opacity: .85; transform: translate(-50%,-50%) scale(1); } }
+/* a hero at 0 HP sits out calmly: dim the card, grey the sprite, and show a gentle "Resting 💤 / 休息" tag (no harsh lose language) */
+.cq-fighter.resting { opacity: .55; }
+.cq-fighter.resting .cq-figimg { filter: grayscale(1) brightness(.85); }
+.cq-fighter.resting.active .cq-fig::after { display: none; }
+.cq-rest { position: absolute; left: 50%; top: 42%; transform: translate(-50%,-50%); white-space: nowrap; font-size: 14px; font-weight: 800; color: #0d1d4d;
+  background: rgba(186,230,253,.95); border: 1px solid #7dd3fc; border-radius: 999px; padding: 3px 10px; box-shadow: 0 2px 6px rgba(13,29,77,.35); z-index: 5; }
+.cq-rest [lang="zh-CN"] { font-weight: 800; }
 .cq-vs { align-self: center; font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px #0d1d4d; flex: 0 0 auto; }
 .cq-pop { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); font-size: 22px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px #0d1d4d, 0 0 8px #000; opacity: 0; pointer-events: none; }
 .cq-pop.go { animation: cqpop 1s ease-out; }
@@ -138,6 +145,10 @@ body.k1-test .cq-impact.go { animation: none; opacity: .85; transform: scale(1);
 .cq-f-h2 .cq-figimg, .cq-gf-fig:last-child .cq-gf-img { }
 .cq-gf-vs { align-self: center; font-size: 40px; }
 .cq-gf-title { font-size: 32px; font-weight: 900; color: var(--gold, #f4c542); text-shadow: 0 2px 6px #000; margin: 4px 0 0; }
+/* both heroes rested: a calm blue title (not victory-gold) and softly dimmed, greyed sprites - no harsh lose look */
+.cq-restend .cq-gf-title { color: #bae6fd; }
+.cq-restend .cq-rest-fig { opacity: .8; }
+.cq-restend .cq-rest-fig img { filter: grayscale(.7) drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
 .cq-note { color: #e8efff; font-size: 15px; text-align: center; max-width: 720px; margin: 0; }
 .cq-victory .ff-xprow { margin: 0; }
 
