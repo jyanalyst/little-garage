@@ -2,5 +2,7 @@
   "capUSD": 0.05,
   "spentUSD": 0,
   "newClips": 0,
-  "note": "Pools reuse recorded lines. No TTS request was made."
+  "pendingK2Clips": 776,
+  "pendingRpgClips": 193,
+  "note": "Pools reuse recorded lines. No TTS request was made. pendingK2Clips = K2 reading lines with no recording yet; pendingRpgClips = lines reworded for the Crystal Quest RPG theme with no recording yet (the device voice says both, $0)."
 }

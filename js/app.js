@@ -103,20 +103,52 @@
       box.appendChild(b);
     });
   }
-  /* ---------- Level 3: topics of a subject ---------- */
-  function drawSubject(sid) {
+  /* ---------- Level 3: topics of a subject (grouped by the K1 / K2 / Both track) ----------
+     The grown-ups' Track setting (default K2, behind the parent gate) decides what shows here:
+       K2   : the subject's K2 topics first, plus a "K1 practice" tile that opens the easy K1 topics (#s/<sid>/k1).
+       K1   : the K1 topics (as before), plus a "K2 challenge" tile that opens the K2 topics (#s/<sid>/k2).
+       Both : today's combined menu, every topic in order.
+     A K1/K2 sub-view (#s/<sid>/k1 or /k2) shows just that half. One hero, XP and gear are shared across all of them. */
+  function topicTile(box, sid, t) {
+    var open = t.acts.length > 0, b = document.createElement("button"); b.type = "button";
+    b.className = "tile" + (open ? "" : " soon") + (t.track === "k2" ? " k2topic" : ""); b.setAttribute("data-topic", t.id); b.disabled = !open;
+    b.innerHTML = '<span class="tile-name">' + esc(t.name) + '</span>' + (open ? '<span class="tile-go">' + RPG.bossImg(RPG.bossFor(sid, t.id).id, "mini") + '</span>' : '<span class="tile-soon">Coming soon</span>');
+    if (open) tap(b, function () { Speech.say(t.say, null, { force: true }); location.hash = "#t/" + sid + "/" + t.id; }, { nav: true });
+    box.appendChild(b);
+  }
+  function navTile(box, label, hash, cls) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "tile tile-nav " + cls; b.setAttribute("data-nav", cls);
+    b.innerHTML = '<span class="tile-name">' + esc(label) + '</span><span class="tile-go">➜</span>';
+    tap(b, function () { location.hash = hash; }, { nav: true });
+    box.appendChild(b);
+  }
+  function drawSubject(sid, group) {
     var s = K1.subject(sid); if (!s) { location.hash = "#subjects"; return; }
     setRealm(sid);
+    var track = K1Store.settings().track;
+    var k2t = s.topics.filter(function (t) { return t.track === "k2"; });
+    var k1t = s.topics.filter(function (t) { return t.track !== "k2"; });
+    var box = $("topicList"); box.innerHTML = "";
+    var crumbTail = s.name, back = "#subjects", count = 0;
+    if (group === "k1") {
+      k1t.forEach(function (t) { topicTile(box, sid, t); }); count = k1t.length;
+      crumbTail = s.name + " · K1 practice"; back = "#s/" + sid;
+    } else if (group === "k2") {
+      k2t.forEach(function (t) { topicTile(box, sid, t); }); count = k2t.length;
+      crumbTail = s.name + " · K2 challenge"; back = "#s/" + sid;
+    } else if (track === "both") {
+      s.topics.forEach(function (t) { topicTile(box, sid, t); }); count = s.topics.length;
+    } else if (track === "k2") {
+      k2t.forEach(function (t) { topicTile(box, sid, t); }); count = k2t.length;
+      if (k1t.length) { navTile(box, "🧩 K1 practice", "#s/" + sid + "/k1", "to-k1"); count++; }
+    } else {
+      k1t.forEach(function (t) { topicTile(box, sid, t); }); count = k1t.length;
+      if (k2t.length) { navTile(box, "⭐ K2 challenge", "#s/" + sid + "/k2", "to-k2"); count++; }
+    }
+    box.classList.toggle("many", count > 6);
+    box.classList.toggle("packed", count >= 13); // a very crowded menu (e.g. 华文 on Both) uses a 4-column grid so every tile fits with no scroll
     $("subjectTitle").textContent = s.name;
-    var box = $("topicList"); box.innerHTML = ""; box.classList.toggle("many", s.topics.length > 9);
-    s.topics.forEach(function (t) {
-      var open = t.acts.length > 0, b = document.createElement("button"); b.type = "button";
-      b.className = "tile" + (open ? "" : " soon"); b.setAttribute("data-topic", t.id); b.disabled = !open;
-      b.innerHTML = '<span class="tile-name">' + esc(t.name) + '</span>' + (open ? '<span class="tile-go">' + RPG.bossImg(RPG.bossFor(sid, t.id).id, "mini") + '</span>' : '<span class="tile-soon">Coming soon</span>');
-      if (open) tap(b, function () { Speech.say(t.say, null, { force: true }); location.hash = "#t/" + sid + "/" + t.id; }, { nav: true });
-      box.appendChild(b);
-    });
-    show("subject", ["Home", s.name], "#subjects"); setHear(s.say);
+    show("subject", ["Home", crumbTail], back); setHear(s.say);
   }
   /* ---------- Level 4: activities of a topic ---------- */
   function drawTopic(sid, tid) {
@@ -511,9 +543,18 @@
     if (!play || !play.plan) return;
     var hit = play.plan.hits[Math.min(play.heroHits, play.plan.hits.length - 1)];
     play.heroHits++; play.lastHit = "hero-attack";
-    play.bhp = Math.max(0, play.bhp - hit.dmg); if (play.heroHits >= play.plan.hits.length) play.bhp = 0;
+    var dmg = hit.dmg, crit = hit.crit;
+    if (play.k2) {
+      // K2 boss rule: a first-try answer is a full hit, after a hint it does less, after the answer was shown it's a small hit
+      var mult = play.reveal ? 0.3 : play.miss ? 0.55 : 1;
+      dmg = Math.max(1, Math.round(hit.dmg * mult));
+      if (play.reveal || play.miss) crit = false;
+    }
+    play.bhp = Math.max(0, play.bhp - dmg);
+    if (play.k2) { if (play.phase2 && play.item >= play.checks.length - 1) play.bhp = 0; } // Boss phase 2 always ends in victory
+    else if (play.heroHits >= play.plan.hits.length) play.bhp = 0;
     var g = RPG.gainXp(null, RPG.XP_RIGHT); play.xpBattle += RPG.XP_RIGHT;
-    RPG.heroAttack({ dmg: hit.dmg, crit: hit.crit, bhp: play.bhp, bmax: play.plan.maxHp, xp: RPG.XP_RIGHT });
+    RPG.heroAttack({ dmg: dmg, crit: crit, bhp: play.bhp, bmax: play.plan.maxHp, xp: RPG.XP_RIGHT });
     if (g.ups.length) levelUpInBattle(g);
   }
   function levelUpInBattle(g) {
@@ -528,11 +569,27 @@
     play.hhp = Math.max(1, play.hhp - r.dmg); // the Crystal Shield: never below 1 HP
     RPG.bossAttack({ dmg: r.dmg, blocked: r.blocked, held: !r.blocked && before - r.dmg < 1, hhp: play.hhp, hmax: play.hmax });
   }
+  /* K2 review: swap up to two of the drawn six for questions he needed help with last time, so they come back calmly (no score) */
+  function bringBackMissed(a, picked) {
+    var labels = K1Store.missedFor(a.id); if (!labels || !labels.length) return picked;
+    var inPicked = {}; picked.forEach(function (c) { inPicked[c.label] = 1; });
+    var bring = a.check.filter(function (c) { return labels.indexOf(c.label) >= 0 && !inPicked[c.label]; });
+    var out = picked.slice();
+    for (var i = 0; i < bring.length && i < 2 && out.length > i; i++) out[out.length - 1 - i] = bring[i];
+    return out;
+  }
   function startCheck() {
     play.phase = "check"; play.item = 0; play.results = []; play.lockSeq = 0; play.advancing = false;
     play.onAdvance = null; play.onNext = null; play.lessonBusy = false; setLessonLock(false);
     play.heroHits = 0; play.bossHits = 0; play.lastHit = "";
-    play.checks = K1.pick(play.a.check, K1.CHECK_N, seedM ? K1.mulberry(+seedM[1]) : undefined); // 6 of the pool, no repeats this run
+    play.k2 = !!play.a.k2; play.phase2 = false; play.missQ = []; document.body.removeAttribute("data-phase2");
+    var rnd = seedM ? K1.mulberry(+seedM[1]) : undefined;
+    var picked = K1.pick(play.a.check, K1.CHECK_N, rnd); // 6 of the pool, no repeats this run
+    if (play.k2) {
+      picked = bringBackMissed(play.a, picked);
+      picked = picked.slice().sort(function (x, y) { return (x.diff || 2) - (y.diff || 2); }); // a K2 battle runs easier -> harder (stable for ties)
+    }
+    play.checks = picked;
     play.plan = RPG.battlePlan(RPG.get(), play.checks.length); play.bhp = play.plan.maxHp; play.hmax = play.plan.heroMax; play.hhp = play.hmax;
     if (play.a.voice) VoiceQuest.begin(play.a.lang); // inside the tap: audio and the mic need it on iPad (free mode if the Grok voice can't be used)
     syncKeep(); drawItem();
@@ -566,8 +623,8 @@
     setTimeout(function () {
       if (play !== P || my !== P.lockSeq) return;
       if (miss === 1) {
-        sayLocked(it.prompt, function () { // the question again, then the hint as before
-          rightBtn.classList.add("hint");
+        sayLocked(it.prompt, function () { // the question again, then the hint
+          if (!play.k2) rightBtn.classList.add("hint"); // K1 glows the right card; a K2 hint is a spoken clue only (no glow)
           if (it.n) countAlong(it); else sayLocked(it.hint);
         });
       } else {
@@ -584,7 +641,9 @@
   function succeed(it) {
     if (!play || play.busy || play.advancing || play.phase !== "check") return;
     play.busy = true; heroStrike();
-    play.results.push({ label: it.label, result: play.reveal ? "shown" : play.miss ? "hint" : "first" });
+    var result = play.reveal ? "shown" : play.miss ? "hint" : "first";
+    play.results.push({ label: it.label, result: result });
+    if (play.k2 && (result === "hint" || result === "shown") && play.missQ.indexOf(it.label) < 0) play.missQ.push(it.label); // bring it back later
     var P = play, itemAt = P.item, went = false; // move on when "Yes!" ends, or after a fallback if the audio never reports its end
     var go = function () { if (went || play !== P || P.phase !== "check" || P.item !== itemAt) return; went = true; setTimeout(function () { if (play === P && P.phase === "check" && P.item === itemAt) nextItem(); }, Speech.test ? 0 : 400); };
     Speech.say(it.yes, go, { force: true }); setTimeout(function () { if (!went && play === P && P.item === itemAt) { P.lockFallbacks = (P.lockFallbacks || 0) + 1; go(); } }, maxMs(it.yes));
@@ -749,10 +808,37 @@
     if (!play || play.phase !== "check" || play.advancing) return;
     play.advancing = true;
     play.item++;
-    if (play.item < play.checks.length) drawItem(); else finishActivity();
+    var bossDown = play.k2 && play.bhp <= 0;
+    if (play.item < play.checks.length && !bossDown) { drawItem(); return; }
+    if (play.k2 && play.bhp > 0 && !play.phase2) { startPhase2(); return; } // boss still up after the planned questions
+    finishActivity();
+  }
+  /* Boss phase 2: the K2 boss is still standing, so add a few more questions (2-4) from the same activity - the ones he
+     needed help with come back first. The fight always ends in victory (the last phase-2 hit empties the boss). */
+  function startPhase2() {
+    play.phase2 = true; document.body.setAttribute("data-phase2", "1");
+    var pool = play.a.check, used = {}; play.checks.forEach(function (c) { used[c.label] = 1; });
+    var extras = [];
+    play.missQ.forEach(function (lab) { var q = pool.filter(function (c) { return c.label === lab; })[0]; if (q && extras.indexOf(q) < 0) extras.push(q); });
+    var unused = K1.shuffle(pool.filter(function (c) { return !used[c.label] && extras.indexOf(c) < 0; }), seedM ? K1.mulberry(+seedM[1] + 777) : undefined);
+    var want = Math.max(2, Math.min(4, extras.length || 2));
+    for (var i = 0; extras.length < want && i < unused.length; i++) extras.push(unused[i]);
+    extras = extras.slice(0, 4).sort(function (x, y) { return (x.diff || 2) - (y.diff || 2); });
+    // Safety for writing / Voice Quest (trace / build / say) and any small pool: if phase 2 can draw no extra questions, do not
+    // get stuck waiting for a hit that never comes — drop the boss and finish in victory (finishActivity sets bhp to 0).
+    if (!extras.length) { finishActivity(); return; }
+    play.checks = play.checks.concat(extras); // play.item already points at the first extra
+    // the "Boss phase 2!" cue rides in the breadcrumb bar via body[data-phase2] (set above) — the #caption element is the
+    // speech subtitle, so it must not be used here
+    drawItem();
   }
   function finishActivity() {
     var a = play.a; clearKind(); if (a.voice) VoiceQuest.end();
+    document.body.removeAttribute("data-phase2");
+    if (play.k2) { // K2 quest finished: carry the still-needed questions to next time, and a calm star + reward points (for finishing, never accuracy)
+      K1Store.setMissed(a.id, play.missQ || []);
+      play.rewards = K1Store.addReward(1, 10); play.starEarned = true;
+    }
     K1Store.addLog({ subject: a.subject, topic: a.topic, act: a.id, title: a.title, done: true, items: play.results });
     K1Store.markFinished(a.id);
     // HP 0: the boss bursts into light, then the victory and loot screen (straight away under test)
@@ -781,7 +867,7 @@
     var n = K1Store.addSticker(a.sticker, id); play.stickerCount = n;
     var s = K1.subject(a.subject), boss = play.boss || RPG.bossFor(a.subject, a.topic);
     var g = RPG.gainXp(null, RPG.XP_BOSS), ups = (play.ups || []).concat(g.ups), xpAll = (play.xpBattle || 0) + RPG.XP_BOSS;
-    var d = RPG.drop(null, { repeat: repeat, conquered: topicConquered(a) }); play.loot = d.item;
+    var d = RPG.drop(null, { repeat: repeat, conquered: topicConquered(a), track: a.k2 ? "k2" : "k1" }); play.loot = d.item; // K2 drops are clearly better (Legendary comes only from K2)
     var h = d.hero, need = RPG.xpNeed(h.level);
     show("play", [s.name, a.title, "Victory"], null);
     var head = a.book ? '<span class="v-title">📜 Story finished!</span>' :
@@ -789,8 +875,9 @@
     var xpRow = '<div class="ff-xprow ff-win" data-level="' + h.level + '" data-ups="' + ups.length + '"><span class="xr-gain">+' + xpAll + ' XP</span>' +
       '<span class="xr-lv">Lv ' + h.level + '</span>' + RPG.bar(h.xp, need, "xp") + '<span class="xr-num">' + h.xp + ' / ' + need + '</span>' +
       (ups.length ? '<span class="ff-levelup" id="levelUp">LEVEL UP! ⬆ Lv ' + h.level + '</span>' : '') + '</div>';
+    var star = a.k2 ? (function () { var r = K1Store.rewards(); return ' <span class="v-star" id="vStar">⭐ Star earned · 💎 ' + r.points + ' · ⭐ ' + r.stars + '</span>'; })() : ''; // inline on the loot line, so the screen still fits
     var st = stage('<div class="victory" data-boss="' + (a.book ? "" : boss.id) + '">' + head + '</div>' + xpRow +
-      '<p class="ask loot-ask">' + (a.book ? "A treasure for finishing the story!" : "The boss dropped new gear!") + '</p>' +
+      '<p class="ask loot-ask">' + (a.book ? "A treasure for finishing the story!" : "The boss dropped new gear!") + star + '</p>' +
       '<div class="finish-row">' + lootCardHtml(d) + '</div>' +
       '<div class="ready-row"><button type="button" class="big go" id="equipNow"><span class="ico">⚔️</span><span>Equip Now</span></button>' +
       '<button type="button" class="big plain" id="keepBag"><span class="ico">🎒</span><span>Keep in Bag</span></button></div>', "sticker-screen loot-screen");
@@ -846,7 +933,7 @@
   /* ---------- Hero & Gear (装备): portrait, gender, class, level, live stats, 4 equipped slots, the bag with rarity borders and one-tap Equip ---------- */
   var heroSel = null; // the item shown in the detail window
   function drawHero(flash) {
-    var h = hero(), s = RPG.stats(h), tr = RPG.tier(h), need = RPG.xpNeed(h.level);
+    var h = hero(), s = RPG.stats(h), tr = RPG.tier(h), need = RPG.xpNeed(h.level), rew = K1Store.rewards();
     if (!heroSel || !RPG.item(h, heroSel)) heroSel = null;
     var slots = RPG.SLOTS.map(function (sl) {
       var it = RPG.equipped(h, sl);
@@ -877,7 +964,7 @@
         '<div class="hg-gender" role="group" aria-label="Hero">' + ["male", "female"].map(function (g) { return '<button type="button" class="hg-g' + (h.gender === g ? " on" : "") + '" data-gender="' + g + '">' + (g === "male" ? "♂ Male" : "♀ Female") + '</button>'; }).join("") + '</div>' +
         '<div class="hg-actions"><button type="button" class="hg-act" id="hgClassBtn">✨ Change Class</button><button type="button" class="hg-act" id="hgPartnerBtn">🤝 Partner Hero' + (RPG.partner() ? ' <span class="hg-act-on">●</span>' : '') + '</button></div>' +
         '<div class="hg-cls"><span class="hg-badge">⚔️ ' + RPG.CLASSES[h.cls].name + ' <span lang="zh-CN">' + RPG.CLASSES[h.cls].zh + '</span></span><b class="hg-lv">Lv ' + h.level + '</b></div>' +
-        RPG.bar(h.xp, need, "xp") + '<div class="hg-xp">XP ' + h.xp + ' / ' + need + '</div>' +
+        RPG.bar(h.xp, need, "xp") + '<div class="hg-xp" id="hgRewards">XP ' + h.xp + ' / ' + need + ' <span class="hg-rew">· ⭐ ' + rew.stars + ' · 💎 ' + rew.points + '</span></div>' +
         '<div class="hg-stats" id="heroStats">' + st + '</div></div>' +
       '<div class="hg-right"><div class="ff-win hg-eq"><h3>Equipped <span lang="zh-CN">装备</span></h3><div class="hg-slots">' + slots + '</div></div>' +
         '<div class="ff-win hg-bag"><h3>Bag <span lang="zh-CN">背包</span> <small>' + bag.length + '</small></h3><div class="hg-baglist">' + bagHtml + '</div></div>' + det + '</div>';
@@ -969,6 +1056,7 @@
   Object.keys(K1.PEOPLE).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = K1.PEOPLE[k].en + " / " + K1.PEOPLE[k].zh; sel.appendChild(o); });
   sel.onchange = function () { K1Store.set("person", sel.value, child); };
   $("pinyinToggle").onchange = function () { K1Store.set("pinyin", $("pinyinToggle").checked, child); };
+  $("trackSel").onchange = function () { K1Store.set("track", $("trackSel").value, child); }; // K1 / K2 / Both (default K2)
   $("voiceTest").onclick = function () { Speech.unlock(); Speech.say(K1.UI.home); };
   $("parentDone").onclick = function () { gateOpen = false; location.hash = K1Store.current() ? "#home" : "#who"; };
   var editColor = null;
@@ -1022,7 +1110,7 @@
     var has = !!child; [].forEach.call(document.querySelectorAll("#parent .settings, #logWrap, #clearBtn"), function (x) { x.hidden = !has; });
     var tb = document.querySelector("#logTable tbody"); tb.innerHTML = "";
     if (has) {
-      var s = K1Store.settings(child), pl = K1Store.player(child); $("pinyinToggle").checked = s.pinyin; sel.value = s.person;
+      var s = K1Store.settings(child), pl = K1Store.player(child); $("pinyinToggle").checked = s.pinyin; sel.value = s.person; $("trackSel").value = s.track;
       $("editName").value = pl.name; editColor = pl.color;
       colorButtons($("editColors"), K1Store.takenColors(child), pl.color, function (c) { editColor = c; });
       drawProgress(child);
@@ -1045,6 +1133,7 @@
   function route() {
     var h = location.hash || "#who", m;
     $("leave").hidden = true;
+    document.body.removeAttribute("data-phase2"); // a Boss phase 2 cue never lingers past the battle
     // a #hero=CQ1-... deep link (e.g. the other iPad's Camera app): remember the code, strip the hash, open "Add Partner Hero?"
     if (/^#hero=/.test(h)) { pendingPartnerCode = decodeURIComponent(h.slice(6)); try { history.replaceState(null, "", location.pathname + location.search + "#hero"); } catch (e) {} h = "#hero"; }
     if (h !== "#play" && !/^#play\//.test(h)) { if (play && play.phase !== "sticker" && play.phase !== "end") { clearKind(); play = null; } VoiceQuest.end(); }
@@ -1056,7 +1145,7 @@
     else if (h === "#newplayer") drawNew();
     else if (h === "#home") { show("home", [], null); drawChip(); drawTitle(); setHear(K1.UI.home); $("coopBtn").hidden = !RPG.partner(); }
     else if (h === "#subjects") { drawSubjects(); show("subjects", ["Home", "Pick a quest"], "#home"); setHear(K1.UI.pickRoad); }
-    else if ((m = /^#s\/(\w+)$/.exec(h))) drawSubject(m[1]);
+    else if ((m = /^#s\/(\w+)(?:\/(k1|k2))?$/.exec(h))) drawSubject(m[1], m[2]);
     else if ((m = /^#t\/(\w+)\/(\w+)$/.exec(h))) drawTopic(m[1], m[2]);
     else if ((m = /^#play\/([\w-]+)$/.exec(h))) { if (!play || play.id !== m[1]) startPlay(m[1]); }
     else if (h === "#hero") { heroSel = null; drawHero(); if (pendingPartnerCode) { var pc = pendingPartnerCode; pendingPartnerCode = null; Coop.openPartner(pc); } }

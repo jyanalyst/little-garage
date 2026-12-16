@@ -9,7 +9,9 @@
   "use strict";
   var ACTS = K1.ACTS, SND = K1.SND;
   function E(e) { return '<span class="emoji">' + e + '</span>'; }
-  function add(id, subj, topic, a) { a.id = id; a.subject = subj; a.topic = topic; a.lang = subj === "zh" ? "zh" : "en"; ACTS[id] = a; return id; }
+  // Writing and Voice Quest are K2 content: every activity is marked k2 (so solo drops use the K2 drop rule, a finished quest
+  // gives the calm star + reward points, and the K2 boss rules apply: reduced damage after a hint/shown answer and Boss phase 2).
+  function add(id, subj, topic, a) { a.id = id; a.subject = subj; a.topic = topic; a.lang = subj === "zh" ? "zh" : "en"; a.k2 = true; ACTS[id] = a; return id; }
   function enEnd(what) { return function (p) { return [["All done for today.", "en"], ["Go and show " + p.en + " " + what + ".", "en"]]; }; }
   function zhEnd(tail) { return function (p) { return [["今天玩完了。", "zh"], ["你想跟" + p.zh + tail, "zh"]]; }; }
   function cap(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
@@ -247,11 +249,13 @@
     intro: [["我们来说完整的句子。", "zh"], ["点一点每一张图。", "zh"]], readyLine: [["真棒！来打怪兽吧！", "zh"], ["按住按钮说一说。", "zh"]], endLine: zhEnd("说说今天的图画吗？") });
 
   /* ---------- menus ---------- */
+  // Writing and Voice Quest are K2 topics (track "k2"): on the default K2 track they sit on the main view next to K2 Reading
+  // and K2 Word Skills / 选词 (not under "K1 practice"); on the K1 track they appear under "K2 challenge".
   var EN = K1.subject("en"), ZH = K1.subject("zh");
-  EN.topics.push({ id: "write", name: "Writing ✍️", say: [["Writing.", "en"]], acts: [UP, LO, WORDS, SIGHT, WB, HW] });
-  EN.topics.push({ id: "voice", name: "Voice Quest 🎙️", say: [["Voice quest.", "en"]], acts: [VER, VET] });
-  ZH.topics.push({ id: "write", name: "华文写字 Writing", say: [["写字。", "zh"]], acts: [ZC1, ZC2, ZB, ZS, ZH_DICT] });
-  ZH.topics.push({ id: "voice", name: "说一说 Voice Quest", say: [["说一说。", "zh"]], acts: [VZR, VZT] });
+  EN.topics.push({ id: "write", name: "Writing ✍️", say: [["Writing.", "en"]], track: "k2", acts: [UP, LO, WORDS, SIGHT, WB, HW] });
+  EN.topics.push({ id: "voice", name: "Voice Quest 🎙️", say: [["Voice quest.", "en"]], track: "k2", acts: [VER, VET] });
+  ZH.topics.push({ id: "write", name: "华文写字 Writing", say: [["写字。", "zh"]], track: "k2", acts: [ZC1, ZC2, ZB, ZS, ZH_DICT] });
+  ZH.topics.push({ id: "voice", name: "说一说 Voice Quest", say: [["说一说。", "zh"]], track: "k2", acts: [VZR, VZT] });
   K1.WRITING_ACTS = [UP, LO, WORDS, SIGHT, WB, HW, ZC1, ZC2, ZB, ZS, ZH_DICT];
   K1.VOICE_ACTS = [VER, VET, VZR, VZT];
 })();

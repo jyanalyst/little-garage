@@ -144,19 +144,23 @@ var Coop = (function () {
   }
 
   /* ---------- question pools ---------- */
-  function k1Pool() {
+  function trackOf() { try { return (typeof K1Store !== "undefined" && K1Store.settings().track) || "k2"; } catch (e) { return "k2"; } }
+  function k1Pool(track) {
     var out = [], A = (typeof K1 !== "undefined" && K1.ACTS) || {};
     Object.keys(A).forEach(function (id) {
       var a = A[id]; if (!a || !Array.isArray(a.check)) return;
+      if (track === "k1" && a.k2) return;   // K1 track: only the easy K1 questions
+      if (track === "k2" && !a.k2) return;  // K2 track: only the harder K2 questions (no easy K1 mixing in)
       a.check.forEach(function (it) {
         // self-contained multiple-choice only: skip writing / voice items (kind) and counting items that need the on-screen gems (n / scene)
         if (it && Array.isArray(it.options) && it.options.length >= 2 && it.answer != null && typeof it.optionHtml === "function" && !it.kind && !it.n && !it.scene) out.push({ a: a, it: it });
       });
     });
+    if (!out.length && track !== "both") return k1Pool("both"); // safety: never leave Hero 1 with no questions
     return out;
   }
   function nextK1() {
-    if (!C.k1 || !C.k1.length) C.k1 = P3.shuffle(k1Pool(), rng);
+    if (!C.k1 || !C.k1.length) C.k1 = P3.shuffle(k1Pool(C.track), rng);
     for (var i = 0; i < C.k1.length; i++) { var q = C.k1[i]; var key = "k1:" + q.a.id + ":" + q.it.label + ":" + q.it.answer; if (!C.used[key]) { C.used[key] = 1; q._key = key; return q; } }
     C.used = {}; var r = C.k1[0]; return r; // pool exhausted (very long battle): allow reuse
   }
@@ -184,7 +188,7 @@ var Coop = (function () {
     seed(seedFromUrl());
     var h1 = RPG.get(null), bid = RPG.BOSS_IDS[Math.floor(rng() * RPG.BOSS_IDS.length)], b = RPG.BOSSES[bid];
     var s1 = RPG.stats(h1), s2 = RPG.stats(p);
-    C = { mode: "boss", h1: h1, h2: p, s1: s1, s2: s2, boss: { id: bid, name: b.name, zh: b.zh, atk: b.atk },
+    C = { mode: "boss", track: trackOf(), h1: h1, h2: p, s1: s1, s2: s2, boss: { id: bid, name: b.name, zh: b.zh, atk: b.atk },
       turn: 0, used: {}, plan: [], rightH1: 0, miss: 0, reveal: false, over: false,
       hp1: s1.hp, hp1max: s1.hp, hp2: s2.hp, hp2max: s2.hp, last: "" };
     for (var i = 0; i < 8; i++) C.plan.push(planHit(i % 2 === 0 ? s1 : s2));
@@ -200,7 +204,7 @@ var Coop = (function () {
     seed(seedFromUrl());
     var h1 = RPG.get(null);
     var match = C && C.mode === "spar" ? C.levelMatch : true; // keep the toggle across redraws
-    C = { mode: "spar", h1: h1, h2: p, levelMatch: match !== false, turn: 0, used: {}, miss: 0, reveal: false, over: false, last: "" };
+    C = { mode: "spar", track: trackOf(), h1: h1, h2: p, levelMatch: match !== false, turn: 0, used: {}, miss: 0, reveal: false, over: false, last: "" };
     applySparStats();
     api.show("coop", ["Home", "Friendly Battle"], "#hero");
     nextTurn(true);
@@ -244,8 +248,10 @@ var Coop = (function () {
       '<div class="cq-wintag" aria-hidden="true"><span>🤝 Good fight!</span></div></div>';
   }
   function bannerHtml() {
-    var side = activeSide(), who = side === "h1" ? "Hero 1" : "Partner Hero", tag = side === "h1" ? "K1/K2" : "P3";
-    return '<div class="cq-banner cq-banner-' + side + '" data-side="' + side + '"><b>' + esc(who) + '’s Turn</b> <span class="cq-tag">' + esc(tag) + '</span></div>';
+    var side = activeSide(), who = side === "h1" ? "Hero 1" : "Partner Hero";
+    var tag = side === "h1" ? (C.track === "k2" ? "K2" : C.track === "k1" ? "K1" : "K1/K2") : "P3";
+    var p2 = C.mode === "boss" && C.plan && C.turn >= C.plan.length ? ' <span class="cq-phase2">Boss phase 2!</span>' : '';
+    return '<div class="cq-banner cq-banner-' + side + '" data-side="' + side + '"><b>' + esc(who) + '’s Turn</b> <span class="cq-tag">' + esc(tag) + '</span>' + p2 + '</div>';
   }
   function questionHtml() {
     var side = activeSide(), q = C.cur;
@@ -349,10 +355,13 @@ var Coop = (function () {
       // answers always empty it. Should a very long battle run past the plan, extra hits are generated so it always falls.
       var hit = C.plan[C.turn] || planHit(side === "h1" ? C.s1 : C.s2);
       C.last = "boss";
+      // K2 boss rule for Hero 1 (the Partner Hero's P3 turns always land a full hit, so co-op stays winnable and no-fail)
+      var dmg = hit.dmg, crit = hit.crit;
+      if (C.track === "k2" && side === "h1") { var mult = C.reveal ? 0.3 : C.miss ? 0.55 : 1; dmg = Math.max(1, Math.round(hit.dmg * mult)); if (C.reveal || C.miss) crit = false; }
       attackFx(side, "boss", "hit", legendaryWeapon(side === "h1" ? C.h1 : C.h2)); // the active hero lunges, a slash crosses, the boss takes the hit
-      C.bhp = Math.max(0, C.bhp - hit.dmg);
+      C.bhp = Math.max(0, C.bhp - dmg);
       setBar("cq-bhp", C.bhp, C.bmax);
-      popFx(".cq-pop-boss", hit.crit ? "⚡ CRIT -" + hit.dmg + "!" : "-" + hit.dmg + "!", hit.crit ? "crit" : "");
+      popFx(".cq-pop-boss", crit ? "⚡ CRIT -" + dmg + "!" : "-" + dmg + "!", crit ? "crit" : "");
       if (side === "h1") C.rightH1++;
       if (C.bhp <= 0) { bossVictory(); return; }
       advance();
@@ -381,12 +390,13 @@ var Coop = (function () {
     C.over = true;
     var a = $("cqArena"); if (a) a.setAttribute("data-state", "victory");
     var gain = C.rightH1 * RPG.XP_RIGHT + RPG.XP_BOSS, g = RPG.gainXp(null, gain);
-    var d = RPG.drop(null, { repeat: true }), h = g.hero, need = RPG.xpNeed(h.level);
+    if (C.track === "k2" && typeof K1Store !== "undefined") try { K1Store.addReward(1, 10); } catch (e) {} // a calm star for the K2 co-op win
+    var d = RPG.drop(null, { repeat: true, track: C.track === "k2" ? "k2" : "k1" }), h = g.hero, need = RPG.xpNeed(h.level); // co-op drops follow the track of the fight
     var w = $("coopWrap");
     w.innerHTML = '<div class="cq-victory" id="coopVictory">' +
       '<div class="cq-v-head"><span class="cq-v-title">🏆 VICTORY!</span><span class="cq-v-boss">' + esc(C.boss.name) + ' Defeated! <span lang="zh-CN">' + esc(C.boss.zh) + '</span></span></div>' +
       '<div class="ff-xprow ff-win" data-level="' + h.level + '"><span class="xr-gain">+' + gain + ' XP</span><span class="xr-lv">Lv ' + h.level + '</span>' + RPG.bar(h.xp, need, "xp") + '<span class="xr-num">' + h.xp + ' / ' + need + '</span>' + (g.ups.length ? '<span class="ff-levelup">LEVEL UP! ⬆ Lv ' + h.level + '</span>' : '') + '</div>' +
-      '<p class="cq-note">The boss dropped new gear for Hero 1! Your Partner Hero fought well and leaves unchanged.</p>' +
+      '<p class="cq-note">' + (C.track === "k2" ? '<span class="v-star" id="cqStar">⭐ Star earned!</span> ' : '') + 'The boss dropped new gear for Hero 1! Your Partner Hero fought well and leaves unchanged.</p>' +
       '<div class="cq-loot ff-win r-' + d.item.rarity + '" id="coopLoot" data-rarity="' + d.item.rarity + '"><div class="cq-loot-ico">' + RPG.itemIcon(d.item, "lg") + '</div>' +
         '<div class="cq-loot-info">' + RPG.rarityBadge(d.item.rarity) + '<div class="cq-loot-name">' + esc(RPG.itemName(d.item)) + ' <span lang="zh-CN">' + esc(RPG.itemZh(d.item)) + '</span></div>' +
         '<div class="cq-loot-stats">' + esc(RPG.statLine(d.item)) + '</div><div class="cq-loot-cmp">' + RPG.diffHtml(d.cmp) + '</div></div></div>' +

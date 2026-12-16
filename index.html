@@ -108,6 +108,11 @@
     <div id="progress" class="progress"></div>
     <h3>Settings for this child</h3>
     <div class="settings">
+      <label>Track <select id="trackSel">
+        <option value="k2">K2 — harder (default)</option>
+        <option value="k1">K1 — easier</option>
+        <option value="both">Both</option>
+      </select></label>
       <label class="toggle"><input type="checkbox" id="pinyinToggle"> Show pinyin in Chinese games</label>
       <label>End-of-game line sends them to:
         <select id="personSel"></select></label>
@@ -160,6 +165,7 @@
 <script src="js/english.js"></script>
 <script src="js/chinese.js"></script>
 <script src="js/k2_reading.js"></script>
+<script src="js/k2.js"></script>
 <script src="js/glyphs.js"></script>
 <script src="js/write_pad.js"></script>
 <script src="js/writing.js"></script>

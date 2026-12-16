@@ -457,3 +457,20 @@ body.k1-test .drive-in, body.k1-test .bounce, body.k1-test .option.hint { animat
 
 
 .loot-screen .finish-row { margin-top: 10px; }
+
+
+/* ---------- v16: K1 / K2 tracks, stars and reward points ---------- */
+/* K2 topic tiles get a soft gold accent; the K1-practice / K2-challenge nav tiles are quieter */
+.tile.k2topic { box-shadow: 0 6px 0 rgba(0,0,0,.12), inset 0 0 0 3px rgba(245,158,11,.55); }
+.tile.tile-nav { background: rgba(255,255,255,.72); color: #5d4037; font-weight: 700; }
+.tile.tile-nav .tile-go { font-size: 30px; opacity: .7; }
+.tile.tile-nav.to-k2 { box-shadow: 0 6px 0 rgba(0,0,0,.1), inset 0 0 0 3px rgba(245,158,11,.5); }
+
+/* reward tally on Hero & Gear (inline on the XP line, so no extra row — stars and points are for finishing, never a score) */
+.hg-rew { color: #b8860b; font-weight: 700; white-space: nowrap; }
+
+/* the calm star on the K2 victory screen (inline on the loot line so the screen still fits) */
+.v-star { font-size: 22px; font-weight: 800; color: #b8860b; white-space: nowrap; }
+
+/* Boss phase 2 cue in the breadcrumb bar during a K2 battle (does not touch the speech subtitle #caption) */
+body[data-phase2="1"] #crumbs::after { content: " · ⚔️ Boss phase 2!"; color: #b8860b; font-weight: 800; }

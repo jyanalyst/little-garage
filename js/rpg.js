@@ -131,7 +131,7 @@ var RPG = (function () {
     return { id: "g" + h.seq, slot: slot, rarity: rarity, st: st, cls: c };
   }
   function blank(cls, gender) {
-    return { v: 1, cls: clsOf(cls), gender: genderOf(gender), level: 1, xp: 0, totalXp: 0, wins: 0, seq: 0,
+    return { v: 1, cls: clsOf(cls), gender: genderOf(gender), level: 1, xp: 0, totalXp: 0, wins: 0, k2wins: 0, seq: 0,
       drops: { rare: 0, epic: 0, legendary: 0 }, bag: [], eq: { weapon: null, armour: null, shield: null, relic: null } };
   }
   function fresh(gender) { // starter kit: a modest Rare weapon and Rare armour of the hero's (Warrior) class, at minimum stats
@@ -146,6 +146,7 @@ var RPG = (function () {
     if (!CLASSES[h.cls]) h.cls = "warrior";
     if (!GENDERS[h.gender]) h.gender = "male";
     h.level = Math.max(1, Math.min(LEVEL_MAX, Math.floor(+h.level || 1))); h.xp = Math.max(0, Math.floor(+h.xp || 0)); h.totalXp = Math.max(0, +h.totalXp || 0); h.wins = Math.max(0, +h.wins || 0);
+    h.k2wins = Math.min(h.wins, Math.max(0, Math.floor(+h.k2wins || 0))); // K2 boss wins only (old saves = 0, so a K1 grind can never farm Legendary)
     h.drops = h.drops && typeof h.drops === "object" ? h.drops : {}; RARITIES.forEach(function (r) { h.drops[r] = +h.drops[r] || 0; });
     h.bag = Array.isArray(h.bag) ? h.bag.filter(function (it) { return it && GEAR[it.slot] && RARITY[it.rarity] && it.st && typeof it.st === "object"; }) : [];
     h.bag.forEach(function (it) { it.cls = itemCls(it); }); // an item with no cls is a Warrior item (old save)
@@ -214,18 +215,34 @@ var RPG = (function () {
     return { gained: n, ups: ups, from: from, level: h.level, xp: h.xp, need: xpNeed(h.level), hero: h };
   }
 
-  /* ---------- the loot roll ---------- */
-  function odds(h, ctx) { // percent chances {legendary, epic} for this win (h.wins already counts it)
-    ctx = ctx || {}; var luck = stats(h).luck, e = 20, l = 0;
-    if (ctx.repeat || h.wins >= 3) { e = 45; l = 5; }
-    if (ctx.conquered || h.wins >= 8) { e = 50; l = 15; }
-    return { epic: Math.min(80, e + luck * 0.5), legendary: Math.min(60, l + luck * 0.3) };
+  /* ---------- the loot roll ----------
+     Difficulty decides the gear. ctx.track "k1" (the easy quests) or "k2" (the harder ones); default "k1".
+     K1 bosses drop mostly Rare, Epic only sometimes, NEVER Legendary. K2 bosses drop clearly better, and are the
+     only source of Legendary gear. The Legendary "pity" (one by the 10th boss) counts K2 wins only (h.k2wins), so
+     repeating the easy K1 quests can never farm Legendary gear. Luck still nudges the odds up. */
+  function odds(h, ctx) { // percent chances {legendary, epic} for this win (h.wins / h.k2wins already count it)
+    ctx = ctx || {}; var luck = stats(h).luck, k2 = ctx.track === "k2";
+    if (k2) {
+      var e = 45, l = 12;
+      if (ctx.repeat || h.k2wins >= 3) { e = 55; l = 22; }
+      if (ctx.conquered || h.k2wins >= 8) { e = 60; l = 32; }
+      return { epic: Math.min(85, e + luck * 0.5), legendary: Math.min(70, l + luck * 0.3) };
+    }
+    var e1 = 18;
+    if (ctx.repeat || h.wins >= 3) e1 = 26;
+    if (ctx.conquered || h.wins >= 8) e1 = 32;
+    return { epic: Math.min(45, e1 + luck * 0.3), legendary: 0 }; // K1: Epic only sometimes, never Legendary
   }
   function rollRarity(h, ctx) {
+    ctx = ctx || {};
     if (forced && forced.rarity) return forced.rarity;
-    if (h.wins >= 10 && !h.drops.legendary) return "legendary"; // pity: a Legendary by the 10th boss at the latest
-    if (h.wins >= 3 && !h.drops.epic && !h.drops.legendary) return "epic"; // and an Epic by the 3rd
+    var k2 = ctx.track === "k2";
+    if (k2) {
+      if (h.k2wins >= 10 && !h.drops.legendary) return "legendary"; // pity: a Legendary by the 10th K2 boss at the latest
+      if (h.k2wins >= 3 && !h.drops.epic && !h.drops.legendary) return "epic"; // and an Epic by the 3rd K2 boss
+    }
     var o = odds(h, ctx), r = rand() * 100;
+    if (!k2) return r < o.epic ? "epic" : "rare"; // K1 never rolls Legendary
     return r < o.legendary ? "legendary" : r < o.legendary + o.epic ? "epic" : "rare";
   }
   function rollSlot(h, rarity) { // favour slots where this drop is an upgrade, so gear feels meaningful
@@ -236,7 +253,9 @@ var RPG = (function () {
     return SLOTS[SLOTS.length - 1];
   }
   function drop(pid, ctx) { // a boss was beaten: count the win, roll, keep the item in the bag (not equipped yet)
+    ctx = ctx || {};
     var h = get(pid); h.wins++;
+    if (ctx.track === "k2") h.k2wins = (h.k2wins || 0) + 1; // only K2 wins count toward the Legendary pity
     var rarity = rollRarity(h, ctx), slot = rollSlot(h, rarity), it = make(h, slot, rarity, false);
     if (forced && forced.once) forced = null;
     h.bag.push(it); h.drops[rarity]++;
@@ -348,7 +367,9 @@ var RPG = (function () {
     "ma/count": "golem", "ma/numerals": "slime", "ma/more": "fox", "ma/sorting": "owl", "ma/patterns": "knight", "ma/shapes": "dragon", "ma/onemore": "slime",
     "zh/story": "fox", "zh/colours": "slime", "zh/family": "owl", "zh/body": "golem", "zh/food": "fox", "zh/transport": "dragon",
     "zh/patterns": "knight", "zh/chars": "owl", "zh/songs": "golem", "zh/k2read": "dragon",
-    "en/write": "owl", "en/voice": "fox", "zh/write": "knight", "zh/voice": "slime"
+    "en/write": "owl", "en/voice": "fox", "zh/write": "knight", "zh/voice": "slime",
+    /* v16 harder-K2 topics (reuse the existing painted bosses) */
+    "ma/k2maths": "dragon", "en/k2word": "knight", "zh/k2cloze": "fox"
   };
   function hashIdx(s, n) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x % n; }
   function bossFor(sid, tid) { var id = TOPIC_BOSS[sid + "/" + tid] || BOSS_IDS[hashIdx(sid + "/" + tid, BOSS_IDS.length)], b = BOSSES[id]; return { id: id, name: b.name, zh: b.zh, atk: b.atk }; }

@@ -15,6 +15,16 @@
 .tile-grid.many .tile { min-height: 92px; padding: 8px 20px; font-size: 25px; }
 .tile-grid.many .tile-go .ff-boss-img.mini { width: 60px; height: 56px; }
 
+/* v16b: a very crowded combined (Both) menu — 13+ topic tiles (华文 on Both) — becomes a 4-column grid with a tighter 8px gap
+   so all tiles fit the 1024x768 and 1180x820 iPad with no scroll (4 rows instead of 5). The #subject prefix keeps the id
+   specificity above the "max-height: 860px" #subject .tile rule in k1.css, which fires on both those iPad heights.
+   The reserved bottom padding that keeps the caption off the tiles is left untouched. */
+#subject .tile-grid.packed { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#subject .tile-grid.packed .tile { min-height: 84px; padding: 8px 14px; font-size: 20px; gap: 8px; }
+#subject .tile-grid.packed .tile-name { flex: 1 1 auto; min-width: 0; line-height: 1.12; overflow-wrap: anywhere; } /* names wrap, never spill sideways */
+#subject .tile-grid.packed .tile-go { flex: 0 0 auto; font-size: 26px; }
+#subject .tile-grid.packed .tile-go .ff-boss-img.mini { width: 48px; height: 46px; }
+
 /* ---------- lesson cards: the guide drawing (strokes draw in when tapped) ---------- */
 .board.k2grid.c6 { grid-template-columns: repeat(6, 1fr); max-width: 1060px; }
 .glyph-svg { width: auto; height: 84px; max-width: 94%; overflow: visible; flex: 0 0 auto; }

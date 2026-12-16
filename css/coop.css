@@ -203,3 +203,7 @@ body.k1-test .cq-impact.go { animation: none; opacity: .85; transform: scale(1);
 .quick-row:has(#coopBtn:not([hidden])) { flex-wrap: nowrap; gap: 10px; padding: 0 12px; }
 .quick-row:has(#coopBtn:not([hidden])) .quick { min-width: 0; flex: 1 1 0; justify-content: center; padding: 6px 10px; gap: 6px; font-size: 19px; min-height: 58px; }
 .quick-row:has(#coopBtn:not([hidden])) .quick .ico { font-size: 28px; }
+
+
+/* v16: Boss phase 2 chip in the co-op turn banner (a K2 co-op boss that is still standing after the planned hits) */
+.cq-phase2 { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 12px; background: rgba(245,158,11,.9); color: #2a1a00; font-weight: 800; font-size: 16px; }

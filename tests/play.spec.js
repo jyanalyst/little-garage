@@ -29,7 +29,7 @@ async function finishLesson(page) {
 async function openCheck(page) {
   await finishLesson(page);
   await page.locator(".to-check").click();
-  await expect(page.locator(".flag")).toHaveCount(6);
+  await expect(page.locator("#arena.ff-arena")).toBeVisible();
 }
 
 function drawn(page) {
@@ -45,7 +45,7 @@ test("a run shows 6 flags from a pool of at least 12, and a second open can diff
     await openCheck(page);
     var pool = await page.evaluate(function () { return window.__k1.play.a.check.length; });
     expect(pool).toBeGreaterThanOrEqual(12);
-    expect(await page.locator(".flag").count()).toBe(6);
+    expect(await page.locator("#arena.ff-arena").count()).toBe(1);
     var seq = await drawn(page);
     expect(seq).toHaveLength(6);
     expect(new Set(seq).size).toBe(6);
@@ -123,7 +123,7 @@ test("a miss is not a fail: hint, then the answer is shown, and the game continu
   await page.locator(".option.reveal").click();
   await page.waitForFunction(function () { return window.__k1.play.item === 1; });
   expect(await page.evaluate(function () { return window.__k1.play.results[0].result; })).toBe("shown");
-  expect(await page.locator(".flag").count()).toBe(6);
+  expect(await page.locator("#arena.ff-arena").count()).toBe(1);
   expect(await page.evaluate(function () { return window.__k1.play.phase; })).toBe("check");
 });
 

@@ -18,14 +18,22 @@ async function boot(page, hash, extra) {
   await expect(page.locator("body")).toHaveAttribute("data-screen", /play|bookdone/, { timeout: 8000 });
 }
 
+var NEW_KINDS = ["en-w-upper", "en-w-lower", "en-w-words", "en-w-sight", "en-w-build", "en-w-dictation",
+  "zh-w-chars1", "zh-w-chars2", "zh-w-build", "zh-w-sentence", "zh-w-dictation",
+  "en-voice-read", "en-voice-talk", "zh-voice-read", "zh-voice-talk"];
+
 async function coverPlan(page) {
   await page.addInitScript(bootScript);
   await page.goto("/?test=1&linems=0&n=plan" + Date.now());
   return page.evaluate(function () {
     function sig(c) { return c.label + "\n" + c.answer + "\n" + c.options.join(","); }
-    var plan = [];
+    var plan = [], skipped = [];
+    // v13 writing / Voice Quest cards (trace, build, say) are not multiple choice: they have no "options".
+    // They are walked end to end in writing.spec.js and voice.spec.js; this walk keeps every multiple-choice activity.
+    function isChoice(a) { return !a.check || a.check.every(function (c) { return Array.isArray(c.options); }); }
     Object.keys(K1.ACTS).forEach(function (id) {
       var a = K1.ACTS[id];
+      if (!isChoice(a)) { skipped.push(id); return; }
       if (!a.check) { plan.push({ id: id, seeds: [1], pool: 0 }); return; }
       var seen = {}, seeds = [], s, i, draw, novel;
       for (s = 1; s <= 500 && Object.keys(seen).length < a.check.length; s++) {
@@ -38,7 +46,7 @@ async function coverPlan(page) {
       }
       plan.push({ id: id, seeds: seeds, pool: a.check.length, covered: Object.keys(seen).length });
     });
-    return plan;
+    return { plan: plan, skipped: skipped };
   });
 }
 
@@ -143,8 +151,9 @@ test.describe("every activity can be finished", function () {
 
   test("many seeds cover every pooled question and each run reaches the sticker", async function ({ page }) {
     test.setTimeout(600000);
-    var plan = await coverPlan(page);
-    expect(plan.length).toBe(30);
+    var cov = await coverPlan(page), plan = cov.plan;
+    expect(plan.length).toBe(44); // the 35 original activities + the story book + the 8 v16 multiple-choice K2 activities
+    expect(cov.skipped.slice().sort()).toEqual(NEW_KINDS.slice().sort()); // only the 15 writing / Voice Quest activities are left to writing.spec.js / voice.spec.js
     for (var i = 0; i < plan.length; i++) {
       var item = plan[i];
       if (!item.pool) {
@@ -171,7 +180,7 @@ test.describe("every activity can be finished", function () {
 
   test("audio that never ends still reaches the sticker", async function ({ page }) {
     test.setTimeout(600000);
-    var plan = await coverPlan(page);
+    var plan = (await coverPlan(page)).plan;
     for (var i = 0; i < plan.length; i++) {
       var id = plan[i].id;
       if (!plan[i].pool) { await bookSticker(page, "audiofail=1&pause=0&linems=5000&maxlock=80"); continue; }
@@ -186,7 +195,7 @@ test.describe("every activity can be finished", function () {
 
   test("Keep going alone can finish every activity", async function ({ page }) {
     test.setTimeout(300000);
-    var plan = await coverPlan(page);
+    var plan = (await coverPlan(page)).plan;
     for (var i = 0; i < plan.length; i++) {
       var id = plan[i].id;
       if (!plan[i].pool) { await bookSticker(page, "pause=0&linems=0&maxlock=4000&seed=3"); continue; }
@@ -200,11 +209,11 @@ test.describe("every activity can be finished", function () {
   });
 });
 
-test("One more car keeps the new car on screen until it is tapped", async function ({ page }, testInfo) {
+test("One more gem keeps the new gem on screen until it is tapped", async function ({ page }, testInfo) {
   test.setTimeout(90000);
   await boot(page, "#play/m7-onemore", "pause=0&linems=800&maxlock=20000&seed=1");
   await page.waitForFunction(function () {
-    return document.getElementById("caption").textContent === "Tap the new car to drive it in." && window.__k1.play.lessonLocked;
+    return document.getElementById("caption").textContent === "Tap the new gem to drop it in." && window.__k1.play.lessonLocked;
   }, null, { timeout: 8000 });
   await expect(page.locator("#newCar")).toBeVisible();
   await expect(page.locator("#newCar")).toBeInViewport();
@@ -228,9 +237,9 @@ test("One more car keeps the new car on screen until it is tapped", async functi
   await page.screenshot({ path: shot + "-ready.png" });
   await page.locator("#newCar").click();
   await expect(page.locator(".next-round, .to-check")).toBeVisible({ timeout: 8000 });
-  await expect(page.locator("#emptyBay .car")).toBeVisible();
+  await expect(page.locator("#emptyBay .gem")).toBeVisible();
   await page.screenshot({ path: shot + "-drove-in.png" });
-  // Same activity, fast voice: the whole lesson and car game still reach the sticker.
+  // Same activity, fast voice: the whole lesson and car game still reach the victory screen.
   await boot(page, "#play/m7-onemore", "pause=0&linems=0&maxlock=4000&seed=1");
   await playThrough(page);
   await expect(page.locator("#stage")).toHaveClass(/sticker-screen/);
