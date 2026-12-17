@@ -1171,8 +1171,23 @@
   route();
 
   // offline: precache the app and every clip (sw.js); not during headless tests unless &sw=1
+  // quiet version label: text from js/version.js, the same constant that names the offline cache in sw.js
+  if ($("appVersion")) $("appVersion").textContent = typeof CQ_VERSION === "string" ? CQ_VERSION : "";
   if ("serviceWorker" in navigator && /^https?:/.test(location.protocol) && (!Speech.test || /[?&]sw=1/.test(location.search))) {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+    /* When a newer version has been installed and takes over (sw.js uses skipWaiting + clients.claim), the page that is
+       already open still runs the OLD code. Reload once, but only on a calm screen (Who's playing, Home, Grown-ups),
+       never in the middle of a quest, battle or story. The first install (no controller before) never reloads. */
+    var hadController = !!navigator.serviceWorker.controller, reloadWanted = false;
+    var calmReload = function () {
+      var scr = document.body.getAttribute("data-screen");
+      if (reloadWanted && (scr === "who" || scr === "home" || scr === "parent")) { reloadWanted = false; location.reload(); }
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController) { hadController = true; return; } // first install on this device
+      reloadWanted = true; calmReload();
+    });
+    window.addEventListener("hashchange", function () { setTimeout(calmReload, 0); });
+    navigator.serviceWorker.register("sw.js").then(function (reg) { try { reg.update(); } catch (e) {} }).catch(function () {});
   }
   if (seedM) RPG.seed(+seedM[1]); // tests: the same seed rolls the same hits and loot
   VoiceQuest.refresh(); // no network at all unless a grown-up typed a family code

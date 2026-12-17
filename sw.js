@@ -1,6 +1,7 @@
 /* Offline cache (same pattern as the picture book's sw.js): bump VERSION whenever any file changes. */
-var VERSION = "quest-v17-1";
-var FILES = ["./", "index.html", "css/k1.css", "css/ff.css", "css/coop.css", "css/write.css", "js/store.js", "js/speech.js", "js/art.js", "js/rpg.js", "js/p3_coop.js", "js/coop.js", "js/activities.js", "js/maths.js", "js/english.js", "js/chinese.js", "js/k2_reading.js", "js/k2.js", "js/glyphs.js", "js/write_pad.js", "js/writing.js", "js/pcm.js", "js/voice_limits.js", "js/voice_quest.js", "js/capture-worklet.js", "js/app.js",
+importScripts("js/version.js"); // CQ_VERSION lives in js/version.js (shared with the on-screen version label)
+var VERSION = "quest-" + CQ_VERSION + "-1";
+var FILES = ["./", "index.html", "css/k1.css", "css/ff.css", "css/coop.css", "css/write.css", "js/version.js", "js/store.js", "js/speech.js", "js/art.js", "js/rpg.js", "js/p3_coop.js", "js/coop.js", "js/activities.js", "js/maths.js", "js/english.js", "js/chinese.js", "js/k2_reading.js", "js/k2.js", "js/glyphs.js", "js/write_pad.js", "js/writing.js", "js/pcm.js", "js/voice_limits.js", "js/voice_quest.js", "js/capture-worklet.js", "js/app.js",
   "audio/manifest.js", "audio/silence.mp3", "icon.svg", "icon.png", "manifest.webmanifest",
   /* Crystal Quest painted art (img/ff/) */
   "img/ff/bg-meadow.webp", "img/ff/bg-sanctum.webp", "img/ff/bg-jade.webp",

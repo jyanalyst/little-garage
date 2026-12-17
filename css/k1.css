@@ -474,3 +474,8 @@ body.k1-test .drive-in, body.k1-test .bounce, body.k1-test .option.hint { animat
 
 /* Boss phase 2 cue in the breadcrumb bar during a K2 battle (does not touch the speech subtitle #caption) */
 body[data-phase2="1"] #crumbs::after { content: " · ⚔️ Boss phase 2!"; color: #b8860b; font-weight: 800; }
+
+/* ---------- v18: quiet version label (small grey text, bottom-right; only on Who's playing, Home and Grown-ups) ---------- */
+.app-version { display: none; position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom));
+  font-size: 13px; line-height: 1; color: #9aa3ad; opacity: .8; pointer-events: none; z-index: 3; font-weight: 600; letter-spacing: .02em; }
+body[data-screen="who"] .app-version, body[data-screen="home"] .app-version, body[data-screen="parent"] .app-version { display: block; }
