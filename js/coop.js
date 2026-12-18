@@ -336,8 +336,18 @@ var Coop = (function () {
       el.setAttribute("data-cq-attack", attack); el.setAttribute("data-cq-kind", kind); el.setAttribute("data-cq-legendary", leg ? "1" : "0");
     });
   }
+  function clearAttackClasses() { // v19: drop the previous attack's classes, so a hero who was just hit by the boss can still lunge on the next answer
+    var w = $("coopWrap"); if (!w) return;
+    [".cq-lunge", ".cq-hit", ".cq-strike"].forEach(function (sel) { [].forEach.call(w.querySelectorAll(sel), function (el) { el.classList.remove(sel.slice(1)); }); });
+    [".cq-slash", ".cq-impact", ".cq-bolt"].forEach(function (sel) { [].forEach.call(w.querySelectorAll(sel), function (el) { el.classList.remove("go"); }); });
+    var a = $("cqArena"); if (a) { a.classList.remove("cq-legendary", "legendary", "cq-atk-low", "cq-atk-high"); }
+  }
   function animateAttack(from, to, leg) { // from/to are "h1" | "h2" | "boss"; leg = legendary flourish
+    clearAttackClasses();
     var a = $("cqArena");
+    // the boss aims at the hero it strikes: the lower stacked hero (h2) or the upper one (h1)
+    if (a && from === "boss" && C && C.mode === "boss") a.classList.add(to === "h2" ? "cq-atk-low" : "cq-atk-high");
+    if (a && C && C.mode === "spar" && from !== "boss") { var fe = fighterEl(from); if (fe) fe.classList.add("cq-strike"); }
     if (a) { a.classList.toggle("cq-legendary", !!leg); a.classList.toggle("legendary", !!leg); a.setAttribute("data-cq-attack", from + ">" + to); }
     var fa = fighterEl(from); if (fa) replay(fa, "cq-lunge");
     var fd = fighterEl(to);
@@ -348,7 +358,17 @@ var Coop = (function () {
     }
   }
   function attackFx(from, to, kind, leg) { C.lastAtk = { from: from, to: to, kind: kind, leg: !!leg }; stamp(from + ">" + to, kind, leg); animateAttack(from, to, leg); if (testMode()) C.showAtkFrame = true; }
-  function missFx(side) { C.lastAtk = { from: side, to: "none", kind: "miss", leg: false }; stamp(side + ">none", "miss", false); } // a calm miss: no attack on the other hero
+  function missFx(side) { // Friendly Battle wrong answer: the answering hero loses their own HP; v19 shows a clear hit reaction on that hero (nothing lands on the other hero)
+    C.lastAtk = { from: side, to: "none", kind: "miss", leg: false }; stamp(side + ">none", "miss", false);
+    clearAttackClasses();
+    var f = fighterEl(side); if (f) { replay(f, "cq-hit"); var fig = f.querySelector(".cq-fig"); if (fig) replay(fig.querySelector(".cq-impact"), "go"); }
+  }
+  var ATK_MS = 1000; // v19: an attack plays for about 1 s; answer taps are locked meanwhile
+  function lockForAttack() { // lock the answer buttons while the attack plays, then unlock (never stays locked)
+    if (testMode() || !C) return;
+    var cc = C; cc.busy = true;
+    setTimeout(function () { if (C === cc && !cc.over) cc.busy = false; }, ATK_MS);
+  }
   function applyAtkFrame() { // test mode only: put a static slash/impact frame on the freshly rendered arena so screenshots still show the hit
     var la = C && C.lastAtk; if (!la || la.kind === "miss") return;
     var a = $("cqArena"); if (a) { a.classList.toggle("cq-legendary", la.leg); a.classList.toggle("legendary", la.leg); a.setAttribute("data-cq-attack", la.from + ">" + la.to); }
@@ -358,7 +378,7 @@ var Coop = (function () {
     if (sl && la.from !== "boss") sl.classList.add("go"); if (im) im.classList.add("go");
   }
 
-  function advance() { C.turn++; var fn = function () { if (!C.over) nextTurn(); }; if (testMode()) fn(); else setTimeout(fn, 750); }
+  function advance() { C.turn++; var fn = function () { if (!C.over) nextTurn(); }; if (testMode()) fn(); else setTimeout(fn, ATK_MS); } // v19: let the ~1 s attack finish before the next turn redraws the arena
 
   function answer(opt, btn) {
     if (!C || C.over || C.busy) return;
@@ -384,6 +404,7 @@ var Coop = (function () {
     }
     say(currentHint());
     if (C.miss >= 2) markReveal();
+    lockForAttack(); // v19: taps stay locked while the boss's (or the miss) attack plays
   }
 
   function strike(side) {
